@@ -32,26 +32,42 @@ import {
 
 export function TelaIdentificacao({
   inicial = '',
+  emailInicial = '',
   onContinuar,
 }: {
   inicial?: string;
-  onContinuar: (apelido: string) => void;
+  emailInicial?: string;
+  onContinuar: (apelido: string, email: string) => void;
 }) {
   const [apelido, setApelido] = useState(inicial);
-  const ok = apelido.trim().length > 0;
+  const [email, setEmail] = useState(emailInicial);
+  const emailOk = !email.trim() || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
+  const ok = apelido.trim().length > 0 && emailOk;
   return (
-    <Tela rodape={<BotaoPrimario seta desabilitado={!ok} onPress={() => onContinuar(apelido.trim())}>Continuar</BotaoPrimario>}>
+    <Tela rodape={<BotaoPrimario seta desabilitado={!ok} onPress={() => onContinuar(apelido.trim(), email.trim())}>Continuar</BotaoPrimario>}>
       <Progresso valor={1} passos={4} />
       <Etiqueta tom="cinza">● Personalização</Etiqueta>
       <Titulo>Quem é você?</Titulo>
       <Subtitulo>Como você quer ser chamado nas atividades?</Subtitulo>
       <Campo rotulo="Seu nome ou apelido" icone="badge" placeholder="Ex.: Ana" value={apelido} onChangeText={setApelido} autoFocus />
+      <Campo
+        rotulo="E-mail (opcional, para entrar de novo depois)"
+        icone="mail-outline"
+        placeholder="voce@email.com"
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        keyboardType="email-address"
+      />
+      {!emailOk ? <Corpo style={{ color: cor.erro, fontSize: 15 }}>Confira o e-mail.</Corpo> : null}
       <Cartao tom="suave">
         <View style={{ flexDirection: 'row', gap: 16 }}>
           <Bolha icone="verified-user" tamanho={44} />
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 17, color: cor.texto }}>Seus dados estão protegidos</Text>
-            <Corpo style={{ color: cor.texto2, fontSize: 15 }}>Guardamos só o apelido, seus gostos e as questões que você fez.</Corpo>
+            <Corpo style={{ color: cor.texto2, fontSize: 15 }}>
+              Guardamos só o apelido, o e-mail (se você informar), seus gostos e as questões que você fez.
+            </Corpo>
           </View>
         </View>
       </Cartao>

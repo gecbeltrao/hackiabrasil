@@ -53,6 +53,7 @@ export default function App({ onConcluir, assunto }: { onConcluir?: () => void; 
   const [apelido, setApelido] = useState(conta?.nome ?? '');
   const [gostos, setGostos] = useState<string[]>(conta?.gostos ?? []);
   const [alunoId, setAlunoId] = useState(conta?.alunoId ?? '');
+  const [email, setEmail] = useState('');
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -89,7 +90,7 @@ export default function App({ onConcluir, assunto }: { onConcluir?: () => void; 
   // Cadastro de verdade: POST /entrar grava o aluno no banco e ele fica logado.
   const entrar = (codigo: string, assuntoLivre?: string) =>
     tentar(async () => {
-      const a = await api.entrar({ codigo_turma: codigo, apelido, gostos });
+      const a = await api.entrar({ codigo_turma: codigo, apelido, gostos, login: email || undefined });
       setAlunoId(a.aluno_id);
       salvarSessao({
         perfil: 'aluno', alunoId: a.aluno_id, professorId: null, nome: apelido, gostos,
@@ -183,8 +184,10 @@ export default function App({ onConcluir, assunto }: { onConcluir?: () => void; 
         return (
           <TelaIdentificacao
             inicial={apelido}
-            onContinuar={(a) => {
+            emailInicial={email}
+            onContinuar={(a, e) => {
               setApelido(a);
+              setEmail(e);
               setEtapa('interesses');
             }}
           />

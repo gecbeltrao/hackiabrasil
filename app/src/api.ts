@@ -11,6 +11,7 @@ export interface EntrarReq {
   codigo_turma: string; // vazio = modo livre
   apelido: string;
   gostos: string[];
+  login?: string; // e-mail opcional: com ele o aluno entra de novo pelo /login
 }
 export interface EntrarRes {
   aluno_id: string;
@@ -238,6 +239,7 @@ export const api = {
   responder: (req: ResponderReq) => post<ResponderRes>('/responder', req),
 
   login: (login: string) => post<LoginRes>('/login', { login }),
+  criarProfessora: (req: { nome: string; login: string; escola?: string }) => post<LoginRes>('/professores', req),
   professor: (id: string) => get<Professor>(`/professor/${encodeURIComponent(id)}`),
   criarTurma: (req: { professor_id: string; nome: string; ano: number; assunto?: string }) =>
     post<{ id: string; nome: string; codigo: string; assunto: string }>('/turmas', req),
