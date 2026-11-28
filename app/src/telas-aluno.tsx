@@ -31,6 +31,7 @@ import {
   Corpo,
   Etiqueta,
   Icone,
+  PostIt,
   Progresso,
   Rotulo,
   Sobretitulo,
@@ -55,24 +56,14 @@ export function TelaBoasVindas() {
       </View>
       <Titulo>Aprenda no seu ritmo, a partir do que você ama.</Titulo>
       <Subtitulo>Uma plataforma que entende onde você trava e conecta os assuntos ao seu dia a dia.</Subtitulo>
-      <Cartao tom="destaque">
-        <View style={{ flexDirection: 'row', gap: 16 }}>
-          <Bolha icone="psychology" tamanho={48} />
-          <View style={{ flex: 1, gap: 4 }}>
-            <TituloCartao>Diagnóstico de raciocínio</TituloCartao>
-            <Corpo style={{ color: cor.texto2, fontSize: 15 }}>Descobrimos a raiz da sua dúvida, não só se a resposta está certa.</Corpo>
-          </View>
-        </View>
-      </Cartao>
-      <Cartao tom="suave">
-        <View style={{ flexDirection: 'row', gap: 16 }}>
-          <Bolha icone="interests" tamanho={48} />
-          <View style={{ flex: 1, gap: 4 }}>
-            <TituloCartao>Contexto do seu mundo</TituloCartao>
-            <Corpo style={{ color: cor.texto2, fontSize: 15 }}>Questões com os esportes, músicas e jogos que você curte.</Corpo>
-          </View>
-        </View>
-      </Cartao>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 8 }}>
+        <PostIt cor="amarelo" inclinacao={-2.5} icone="psychology" titulo="Diagnóstico de raciocínio">
+          Descobrimos a raiz da sua dúvida, não só se a resposta está certa.
+        </PostIt>
+        <PostIt cor="rosa" inclinacao={2} icone="interests" titulo="Contexto do seu mundo">
+          Questões com os esportes, músicas e jogos que você curte.
+        </PostIt>
+      </View>
     </Tela>
   );
 }
