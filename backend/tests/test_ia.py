@@ -76,3 +76,13 @@ def test_catalogo_e_notacao_display():
         texto = ia.contextualizar_fallback(base, expressao, ["skate"])
         assert esperado in texto and "**" not in texto and "5*x" not in texto
         assert ia.validar_enunciado(texto, base, expressao)
+
+
+@pytest.mark.parametrize("texto,esperado", [
+    ("meio-campo e pré-jogo", "meio-campo e pré-jogo"),
+    ("x**2 - 5*x + 6", "x² − 5x + 6"),
+    ("-(-3)", "−(−3)"),
+    ("x-y e 5-x", "x−y e 5−x"),
+])
+def test_notacao_exibicao_preserva_hifen_de_palavra(texto, esperado):
+    assert ia.notacao_exibicao(texto) == esperado
