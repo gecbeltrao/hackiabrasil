@@ -120,7 +120,7 @@ O alerta aparece quando a mesma lacuna atinge **≥ 30% da turma**. A contagem �
 
 ---
 
-## Dados (formato; o armazenamento ainda não está definido)
+## Dados (Postgres no Docker: `docker-compose.yml` e `db/init/`)
 | tabela | colunas |
 |---|---|
 | `turmas` | id, codigo, nome, assunto |
