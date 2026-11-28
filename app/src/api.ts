@@ -249,17 +249,5 @@ export const api = USE_MOCK
 // Para reabrir uma questão já gerada (proximo.tipo === 'voltar').
 // No backend real isso pode virar GET /questao/{id}; no mock vem do cache.
 export async function buscarQuestao(questao_id: string): Promise<Questao | undefined> {
-  if (!USE_MOCK) return undefined; // o backend não tem essa rota: quem chama usa a questão original guardada
   return QUESTOES[questao_id];
-}
-
-// `expressao` vem no formato do SymPy ("x**2 - 5*x + 6"); na tela vira "x² − 5x + 6".
-const SOBRESCRITO: Record<string, string> = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
-
-export function exibirExpressao(expressao: string): string {
-  return expressao
-    .replace(/\*\*(\d+)/g, (_, n: string) => [...n].map((d) => SOBRESCRITO[d]).join(''))
-    .replace(/(\d)\s*\*\s*(?=[a-zA-Z(])/g, '$1')
-    .replace(/\s*\*\s*/g, '·')
-    .replace(/-/g, '−');
 }

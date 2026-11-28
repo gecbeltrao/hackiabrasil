@@ -3,11 +3,11 @@ import rough from 'roughjs';
 import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
 import { cor } from './theme';
 
-const gerador = rough.generator();
+export const gerador = rough.generator();
 
-type Forma = ReturnType<typeof gerador.line>;
+export type Forma = ReturnType<typeof gerador.line>;
 
-function Rabisco({ formas }: { formas: Forma[] }) {
+export function Rabisco({ formas }: { formas: Forma[] }) {
   return (
     <>
       {formas.flatMap((f, i) =>

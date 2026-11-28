@@ -120,7 +120,7 @@ O alerta aparece quando a mesma lacuna atinge **≥ 30% da turma**. A contagem �
 
 ---
 
-## Banco (Supabase)
+## Dados (formato; o armazenamento ainda não está definido)
 | tabela | colunas |
 |---|---|
 | `turmas` | id, codigo, nome, assunto |

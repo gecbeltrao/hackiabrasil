@@ -7,9 +7,6 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-SUPABASE_URL = os.getenv("SUPABASE_URL", "")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY", "")
-
 DEVIN_API_KEY = os.getenv("DEVIN_API_KEY", "")
 DEVIN_ORG_ID = os.getenv("DEVIN_ORG_ID", "")
 DEVIN_API_BASE = os.getenv("DEVIN_API_BASE", "https://api.devin.ai")

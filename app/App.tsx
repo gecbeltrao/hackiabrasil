@@ -1,5 +1,5 @@
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
-import { Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
+import { Kalam_400Regular, Kalam_700Bold } from '@expo-google-fonts/kalam';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
@@ -15,14 +15,20 @@ import {
   TelaTurma,
 } from './src/telas';
 import { Carregando } from './src/ui';
+import { salvarSessao } from './src/sessao';
+import { TelaAssunto, TelaModo, TelaPartida } from './src/telas-aluno';
 
 // Fluxo da demo (sem biblioteca de navegação: um estado diz qual tela está aberta).
-// identificacao → interesses → turma → questao ─┬─ acertou → retorno
+// identificacao → interesses → modo ─┬─ turma → partida ─┐
+//                                     └─ assunto (livre) ─┴→ questao ─┬─ acertou → retorno
 //                                               └─ errou → diagnostico → explicacao → reforco → superada → questao
 type Etapa =
   | 'identificacao'
   | 'interesses'
+  | 'modo'
+  | 'assunto'
   | 'turma'
+  | 'partida'
   | 'questao'
   | 'diagnostico'
   | 'explicacao'
@@ -40,8 +46,8 @@ const TEMAS: Record<string, string> = {
   arte: 'Arte',
 };
 
-export default function App() {
-  const [fontes] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Manrope_600SemiBold, Manrope_700Bold });
+export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
+  const [fontes] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Kalam_400Regular, Kalam_700Bold });
 
   const [etapa, setEtapa] = useState<Etapa>('identificacao');
   const [apelido, setApelido] = useState('');
@@ -74,11 +80,12 @@ export default function App() {
     tentar(async () => {
       const a = await api.entrar({ codigo_turma: codigo, apelido, gostos });
       setAlunoId(a.aluno_id);
+      salvarSessao({ apelido, gostos, turma: a.turma_id });
       // modo livre ainda não tem escolha de assunto na demo: cai em função do 2º grau
       const q = await api.questao({ aluno_id: a.aluno_id, habilidade_id: a.assunto ?? 'funcao_2grau' });
       setOriginal(q);
       setResultado(undefined);
-      setEtapa('questao');
+      setEtapa(a.turma_id ? 'partida' : 'questao');
     });
 
   const responderOriginal = (alternativa: string, rascunho: string) =>
@@ -154,12 +161,18 @@ export default function App() {
             onVoltar={() => setEtapa('identificacao')}
             onSalvar={(g) => {
               setGostos(g);
-              setEtapa('turma');
+              setEtapa('modo');
             }}
           />
         );
+      case 'modo':
+        return <TelaModo onVoltar={() => setEtapa('interesses')} onTurma={() => setEtapa('turma')} onLivre={() => setEtapa('assunto')} />;
+      case 'assunto':
+        return <TelaAssunto onVoltar={() => setEtapa('modo')} onComecar={() => entrar('')} carregando={carregando} />;
       case 'turma':
-        return <TelaTurma onVoltar={() => setEtapa('interesses')} onEntrar={entrar} carregando={carregando} />;
+        return <TelaTurma onVoltar={() => setEtapa('modo')} onEntrar={entrar} carregando={carregando} />;
+      case 'partida':
+        return <TelaPartida tema={tema} onComecar={() => setEtapa('questao')} />;
       case 'questao':
         return (
           <TelaQuestao
@@ -211,6 +224,7 @@ export default function App() {
             alternativa={resultado!.alternativa}
             apelido={apelido}
             onFechar={() => {
+              if (onConcluir) return onConcluir();
               setApelido('');
               setGostos([]);
               setEtapa('identificacao');
