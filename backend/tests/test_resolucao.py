@@ -94,3 +94,36 @@ def test_schema_exige_campos_da_tela():
 def test_responder_aceita_analise_id():
     r = client.post("/responder", json={"aluno_id": "a1", "questao_id": "q1", "alternativa_id": "B", "analise_id": "x"})
     assert r.status_code == 200
+
+
+def test_rejeita_texto_disfarcado_de_jpeg():
+    r = client.post("/resolucao/foto", data={"aluno_id": "a1", "questao_id": "q1"},
+                    files={"foto": ("x.jpg", b"nao sou imagem", "image/jpeg")})
+    assert r.status_code == 415
+
+
+def test_png_salvo_com_extensao_png(tmp_path):
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+    r = client.post("/resolucao/foto", data={"aluno_id": "a1", "questao_id": "q1"},
+                    files={"foto": ("x.png", png, "image/png")})
+    assert r.status_code == 200
+    assert list(tmp_path.glob("*.png"))
+
+
+def test_foto_acima_do_limite_413(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "FOTO_MAX_BYTES", 10)
+    assert _enviar().status_code == 413
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_falha_ao_gravar_no_banco_nao_deixa_foto_orfa(monkeypatch, tmp_path):
+    from app.routers import resolucao
+
+    class RepoQuebrado:
+        def criar(self, *a):
+            raise RuntimeError("banco caiu")
+
+    monkeypatch.setattr(resolucao, "repo", lambda: RepoQuebrado())
+    with pytest.raises(RuntimeError):
+        _enviar()
+    assert list(tmp_path.iterdir()) == []

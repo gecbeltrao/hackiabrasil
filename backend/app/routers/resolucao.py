@@ -20,6 +20,30 @@ log = logging.getLogger(__name__)
 router = APIRouter(tags=["resolucao"])
 
 TIPOS_ACEITOS = {"image/jpeg", "image/png", "image/webp", "image/heic"}
+_BLOCO = 64 * 1024
+
+
+def _extensao_pela_assinatura(dados: bytes) -> str | None:
+    """Confere os bytes iniciais: o content_type vem do cliente e pode mentir."""
+    if dados.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if dados.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if dados[:4] == b"RIFF" and dados[8:12] == b"WEBP":
+        return "webp"
+    if dados[4:8] == b"ftyp" and dados[8:12] in (b"heic", b"heix", b"mif1", b"msf1", b"heif"):
+        return "heic"
+    return None
+
+
+async def _ler_com_limite(foto: UploadFile) -> bytes:
+    partes, total = [], 0
+    while bloco := await foto.read(_BLOCO):
+        total += len(bloco)
+        if total > config.FOTO_MAX_BYTES:
+            raise HTTPException(413, "Foto grande demais. O app já reduz para 1280 px; confira o envio.")
+        partes.append(bloco)
+    return b"".join(partes)
 
 
 def _questao_para_ocr(questao_id: str) -> ocr.QuestaoOCR:
@@ -37,8 +61,10 @@ def _questao_para_ocr(questao_id: str) -> ocr.QuestaoOCR:
                 ).fetchone()
             if q:
                 return ocr.QuestaoOCR(expressao=q["expressao"], a=q["a"], b=q["b"], c=q["c"])
-        except ValueError:
-            pass
+        except (ValueError, HTTPException):
+            pass  # id fora do formato ou banco fora do ar: segue com a questão da demo
+        except Exception:
+            log.exception("não consegui buscar a questão %s; usando a da demo", questao_id)
     return ocr.QUESTAO_DEMO
 
 
@@ -63,18 +89,23 @@ async def enviar_foto(
 ):
     if foto.content_type and foto.content_type not in TIPOS_ACEITOS:
         raise HTTPException(415, f"Envie uma foto (jpeg/png). Recebi {foto.content_type}.")
-    conteudo = await foto.read()
+    conteudo = await _ler_com_limite(foto)
     if not conteudo:
         raise HTTPException(422, "Foto vazia.")
-    if len(conteudo) > config.FOTO_MAX_BYTES:
-        raise HTTPException(413, "Foto grande demais. O app já reduz para 1280 px; confira o envio.")
+    extensao = _extensao_pela_assinatura(conteudo)
+    if extensao is None:
+        raise HTTPException(415, "O arquivo não parece uma foto (jpeg/png/webp/heic).")
 
+    questao = _questao_para_ocr(questao_id)
     config.FOTOS_DIR.mkdir(parents=True, exist_ok=True)
-    caminho = config.FOTOS_DIR / f"{uuid.uuid4()}.jpg"
+    caminho = config.FOTOS_DIR / f"{uuid.uuid4()}.{extensao}"
     caminho.write_bytes(conteudo)
-
-    analise_id = repo().criar(aluno_id, questao_id, str(caminho))
-    tarefas.add_task(_processar, analise_id, conteudo, _questao_para_ocr(questao_id))
+    try:
+        analise_id = repo().criar(aluno_id, questao_id, str(caminho))
+    except BaseException:
+        caminho.unlink(missing_ok=True)  # sem registro no banco a foto ficaria órfã
+        raise
+    tarefas.add_task(_processar, analise_id, conteudo, questao)
     return AnaliseOut(analise_id=analise_id, status="processando", fonte="devin" if config.USAR_DEVIN else "mock")
 
 

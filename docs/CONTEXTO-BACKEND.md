@@ -61,7 +61,7 @@ docker compose up --build
 - Banco: `localhost:5432`, usuário, senha e banco `adaptia`. Dá para abrir no DBeaver ou no pgAdmin.
 - Mudou o schema ou o seed? `docker compose down -v` e suba de novo. **Isso apaga o banco.**
 - Porta ocupada? `API_PORT=8010 DB_PORT=5433 docker compose up`.
-- Testes: `docker compose exec api pytest -q`.
+- Testes: `docker compose exec api sh -c "pip install -r requirements-dev.txt && pytest -q"` (a imagem só traz as dependências de produção).
 
 App apontando para o backend real (no PC):
 ```bash
