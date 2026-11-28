@@ -91,6 +91,29 @@ O gabarito **não** vai para o app.
 | `delta_sinal` | erra o sinal de −4ac ou de b² no Δ | `potencias` / `regra_sinais` |
 | `divide_so_raiz` | divide só a raiz por 2a, e não −b ± √Δ inteiro | `fracoes` |
 
+### 3b. Foto da resolução — botão de câmera abaixo das alternativas
+O aluno fotografa o caderno. O Devin faz o OCR e aponta o primeiro passo errado. O Devin trabalha em sessões **assíncronas** (pode levar minutos), então são duas rotas: envio e consulta.
+
+```json
+// POST /resolucao/foto   (multipart/form-data: foto=<jpeg|png|webp|heic>, aluno_id, questao_id)
+{ "analise_id": "5cc5…", "status": "processando", "fonte": "devin" }
+
+// GET /resolucao/{analise_id}   (o app consulta a cada 3 s)
+{
+  "analise_id": "5cc5…",
+  "status": "pronta",                       // processando | pronta | erro
+  "passos": [
+    { "n": 3, "texto": "Δ = 25 − 24 = 1", "correto": true },
+    { "n": 4, "texto": "t = (−5 ± 1) / 2", "correto": false }
+  ],
+  "erro": { "passo": 4, "descricao": "Você usou −b = −5…", "lacuna": "sinal_menos_b" },
+  "mensagem": null,                          // motivo quando status = "erro"
+  "fonte": "devin",                          // devin | mock
+  "devin_url": "https://app.devin.ai/sessions/…"
+}
+```
+O app também manda `analise_id` (opcional) no `/responder`, para ligar a resposta à foto.
+
 ### 4. `GET /turma/{turma_id}/painel` — **Painel da professora** (web)
 ```json
 {

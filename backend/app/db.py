@@ -172,7 +172,7 @@ class Repo:
             """
             select a, b, c, contexto_base from modelos
              where habilidade_id = %s and (turma_id is null or turma_id::text = %s)
-             order by (turma_id is not null) desc, criado_em desc limit 1
+             order by (turma_id is not null) desc, criado_em desc, id limit 1
             """,
             (habilidade_id, turma_id),
         )

@@ -274,12 +274,12 @@ class Assunto(BaseModel):
 class ModeloIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    habilidade_id: str
-    a: int
-    b: int
-    c: int
-    contexto_base: str = Field("", max_length=300)
-    turma_id: str | None = None
+    habilidade_id: str = Field(min_length=1, max_length=60)
+    a: int = Field(ge=-100, le=100)
+    b: int = Field(ge=-100, le=100)
+    c: int = Field(ge=-100, le=100)
+    contexto_base: str = Field("", max_length=500)  # opcional: sem ele, entra o contexto da demo
+    turma_id: str | None = None  # modelo da turma; None = geral
 
 
 class Modelo(ModeloIn):

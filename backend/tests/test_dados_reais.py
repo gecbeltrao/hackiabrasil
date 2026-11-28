@@ -156,8 +156,15 @@ def test_prerequisitos_de_assunto_do_catalogo():
     assert r.json()
 
 
-def test_prerequisitos_assunto_desconhecido_404():
-    assert client.get("/prerequisitos?assunto=astrologia").status_code == 404
+def test_prerequisitos_assunto_fora_do_mapa_sem_ia_503(monkeypatch):
+    # Fora do mapa revisado, a IA gera o mapa (#15); sem IA no ar, 503.
+    from app.services import ia
+
+    async def vazia(tema):
+        return []
+
+    monkeypatch.setattr(ia, "gerar_prerequisitos", vazia)
+    assert client.get("/prerequisitos?assunto=astrologia").status_code == 503
 
 
 def test_assuntos_do_estudo_livre_tem_questao():
