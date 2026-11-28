@@ -137,6 +137,22 @@ class FakeRepo:
 
 
 @pytest.fixture(autouse=True)
+def sem_devin_de_verdade(monkeypatch):
+    """O backend/.env local pode ter a chave real: os testes nunca chamam o Devin de verdade
+    (test_devin.py e test_resolucao.py colocam credenciais falsas por conta própria)."""
+    from app import config
+    from app.routers import questoes as rotas_questoes
+
+    monkeypatch.setattr(config, "DEVIN_API_KEY", "")
+    monkeypatch.setattr(config, "DEVIN_ORG_ID", "")
+
+    async def nao_aquece(*a, **k):
+        return None
+
+    monkeypatch.setattr(rotas_questoes, "pre_aquecer", nao_aquece)
+
+
+@pytest.fixture(autouse=True)
 def db():
     fake = FakeRepo()
     app.dependency_overrides[get_repo] = lambda: fake
