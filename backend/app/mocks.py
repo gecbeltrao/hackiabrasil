@@ -89,6 +89,18 @@ _QUESTOES: dict[str, QuestaoOut] = {
             Alternativa(id="D", texto="−6"),
         ],
     ),
+    "potencias": QuestaoOut(
+        questao_id="qb3",
+        habilidade_id="potencias",
+        enunciado="No Δ de Bhaskara aparece b², com b = −5. Quanto vale (−5)²?",
+        expressao="(-5)**2",
+        alternativas=[
+            Alternativa(id="A", texto="25"),
+            Alternativa(id="B", texto="−25"),
+            Alternativa(id="C", texto="−10"),
+            Alternativa(id="D", texto="10"),
+        ],
+    ),
     "fracoes": QuestaoOut(
         questao_id="qb2",
         habilidade_id="fracoes",
@@ -103,10 +115,10 @@ _QUESTOES: dict[str, QuestaoOut] = {
     ),
 }
 
-_GABARITO = {QUESTAO_ORIGINAL: "A", QUESTAO_BASE: "A", "qb2": "A"}
+_GABARITO = {QUESTAO_ORIGINAL: "A", QUESTAO_BASE: "A", "qb2": "A", "qb3": "A"}
 
 # Questão de base -> lacuna cuja explicação é repetida se o aluno errar a base.
-_BASES = {QUESTAO_BASE: "sinal_menos_b", "qb2": "divide_so_raiz"}
+_BASES = {QUESTAO_BASE: "sinal_menos_b", "qb2": "divide_so_raiz", "qb3": "delta_sinal"}
 
 
 def entrar(dados: EntrarIn) -> EntrarOut:
@@ -136,7 +148,8 @@ def responder(dados: ResponderIn) -> ResponderOut | None:
         # Errou a questão da base: não é um erro de Bhaskara (lacuna None); reexplica a
         # base e passa outra questão dela, mantendo a volta.
         lacuna_origem = _BASES[dados.questao_id]
-        base, explicacao = _LACUNAS[lacuna_origem]
+        _, explicacao = _LACUNAS[lacuna_origem]
+        base = questao_mock.habilidade_id
         return ResponderOut(
             correta=False,
             habilidade_base=base,

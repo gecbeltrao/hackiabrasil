@@ -1,7 +1,7 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Questao, ResponderRes } from './api';
+import { exibirExpressao, Questao, ResponderRes } from './api';
 import { Parabola, RetaInversao } from './desenhos';
 import { cor, fonte } from './theme';
 import {
@@ -240,12 +240,12 @@ export function TelaQuestao({
           <>
             <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 22, color: cor.texto }}>{questao.enunciado}</Text>
             <Caixinha>
-              <Mono grande>{questao.expressao}</Mono>
+              <Mono grande>{exibirExpressao(questao.expressao)}</Mono>
             </Caixinha>
           </>
         ) : (
           <>
-            <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 24, color: cor.texto }}>{questao.expressao}</Text>
+            <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 24, color: cor.texto }}>{exibirExpressao(questao.expressao)}</Text>
             <Corpo>{questao.enunciado}</Corpo>
           </>
         )}

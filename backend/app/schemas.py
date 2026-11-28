@@ -3,7 +3,7 @@ Espelhado nos tipos de app/src/api.ts — mantenha os dois em sincronia."""
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # Os 3 erros conhecidos (CONTRATO.md › Rota 3). Cada alternativa errada é um deles.
 Lacuna = Literal["sinal_menos_b", "delta_sinal", "divide_so_raiz"]
@@ -14,6 +14,8 @@ StatusAluno = Literal["domina", "aprendendo", "travado"]
 # --- 1. POST /entrar ---------------------------------------------------------
 
 class EntrarIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     codigo_turma: str = Field("", description="Vazio = modo livre (sem turma).")
     apelido: str = Field(min_length=1, max_length=40)
     gostos: list[str] = Field(default_factory=list)

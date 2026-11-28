@@ -38,6 +38,16 @@ def test_entrar_sem_apelido_falha():
     assert client.post("/entrar", json={"codigo_turma": "", "apelido": ""}).status_code == 422
 
 
+def test_entrar_codigo_so_com_espacos_e_modo_livre():
+    r = client.post("/entrar", json={"codigo_turma": "   ", "apelido": " Ana ", "gostos": []})
+    assert r.status_code == 200
+    assert r.json()["turma_id"] is None
+
+
+def test_entrar_apelido_so_com_espacos_falha():
+    assert client.post("/entrar", json={"codigo_turma": "", "apelido": "   "}).status_code == 422
+
+
 # --- 2. /questao ---
 
 def test_questao_formato_sem_gabarito():
@@ -48,6 +58,18 @@ def test_questao_formato_sem_gabarito():
     assert corpo["expressao"] == "x**2 - 5*x + 6"
     assert [a["id"] for a in corpo["alternativas"]] == ["A", "B", "C", "D"]
     assert all(set(a) == {"id", "texto"} for a in corpo["alternativas"])
+
+
+@pytest.mark.parametrize("habilidade", ["regra_sinais", "potencias", "fracoes"])
+def test_toda_habilidade_base_do_contrato_tem_questao(habilidade):
+    r = client.post("/questao", json={"aluno_id": "a1", "habilidade_id": habilidade})
+    assert r.status_code == 200
+    q = r.json()
+    assert q["habilidade_id"] == habilidade
+    assert _responder(q["questao_id"], "A")["proximo"] == {"tipo": "voltar", "questao_id": "q1"}
+    errou = _responder(q["questao_id"], "B")
+    assert errou["habilidade_base"] == habilidade
+    assert errou["proximo"] == {"tipo": "questao_base", "habilidade_id": habilidade, "voltar_para": "q1"}
 
 
 def test_questao_habilidade_desconhecida_404():
