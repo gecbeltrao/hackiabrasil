@@ -4,3 +4,9 @@ __pycache__/
 .env
 dist/
 .expo/
+
+# fotos da resolução e fotos de teste do OCR
+backend/fotos/
+backend/scripts/*.jpg
+backend/scripts/*.jpeg
+backend/scripts/*.png

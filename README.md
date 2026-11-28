@@ -17,6 +17,7 @@ Requisitos: Node 20+.
 ```bash
 cd app
 npm install
+cp .env.example .env   # EXPO_PUBLIC_API_URL: URL do backend
 npx expo start
 ```
 
@@ -68,11 +69,11 @@ Teste: http://localhost:8000/health · documentação: http://localhost:8000/doc
 ## Onde fica cada coisa no app
 
 - `App.tsx` + `src/telas.tsx`: fluxo da questão da Ana (montado na rota `/aluno`)
-- `src/api.ts`: cliente da API com mock do roteiro (`USE_MOCK`)
+- `src/api.ts`: cliente da API (sem mock; URL em `app/.env`)
+- `src/sessao.ts`: conta logada (aluno ou professora), guardada no navegador
 - `src/theme.ts`, `src/ui.tsx`, `src/desenhos.tsx`: identidade de caderno (ver `docs/DESIGN.md`)
 - `src/ui-extra.tsx`: peças extras na mesma identidade (abas, linhas de lista, status)
 - `src/telas-aluno.tsx`, `src/telas-professor.tsx`: demais telas
-- `src/data/demo.ts`: dados fictícios das telas fora do fluxo (contagens derivadas)
 - `src/app/`: rotas (cada arquivo é uma tela)
 
 ## Onde fica cada coisa no backend
@@ -80,13 +81,27 @@ Teste: http://localhost:8000/health · documentação: http://localhost:8000/doc
 ```
 backend/main.py         app FastAPI
 backend/app/routers/    rotas do CONTRATO.md (/entrar, /questao, /responder, /turma/{id}/painel)
-backend/app/mocks.py    respostas falsas do caso da Ana, até a lógica real ficar pronta
+backend/app/services/painel.py  contagens e alerta do painel, a partir da memória de cada aluno
+backend/scripts/gerar_seed_demo.py  gera db/init/05_seed_demo.sql (professora, 6 turmas, 240 alunos)
 backend/app/services/   matematica (SymPy), ia (funções da IA), devin (cliente API v3)
 backend/app/schemas.py  modelos Pydantic (espelham os tipos de app/src/api.ts)
 backend/app/db.py       conexão com o Postgres e as consultas (Repo)
 db/init/                schema e seed do banco (rodam na 1ª subida do Docker)
 docker-compose.yml      Postgres da demo
 ```
+
+## Contas da demo (sem senha)
+
+Não há autenticação no hackathon: o login é só o e-mail (`POST /login`).
+
+| Perfil | E-mail | O que tem |
+|---|---|---|
+| Professora | `mariana@adaptia.demo` | Profa. Mariana, 6 turmas, 240 alunos, alerta na MAT10A (22 de 38) |
+| Aluna | `ana@adaptia.demo` | Ana, 1º Ano A (MAT10A), lacuna em regra de sinais |
+
+"Criar conta" do aluno grava de verdade (`POST /entrar`, com ou sem código). "Criar conta" da professora é só demonstração.
+Os dados vêm de `db/init/05_seed_demo.sql`, gerado por `backend/scripts/gerar_seed_demo.py` (rode de novo se mudar a memória do aluno).
+A IA (Devin) usa `DEVIN_API_KEY` e `DEVIN_ORG_ID` do `backend/.env`; vazias, o backend usa os textos revisados (fallback).
 
 Banco: Postgres no Docker. Suba antes do backend com `docker compose up -d db` (na raiz do repo).
 Na primeira vez ele cria as tabelas e a turma da demo (código `MAT10A`). Para recriar do zero:

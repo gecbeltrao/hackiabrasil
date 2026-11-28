@@ -1,8 +1,10 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
-import { Questao, ResponderRes } from './api';
+import { Pressable, Text, View } from 'react-native';
+import { exibirExpressao, Questao, ResponderRes } from './api';
 import { Parabola, RetaInversao } from './desenhos';
+import { FotoResolucao } from './foto';
+import { Tema, TEMAS } from './temas';
 import { cor, fonte } from './theme';
 import {
   Alternativa,
@@ -49,7 +51,7 @@ export function TelaIdentificacao({
           <Bolha icone="verified-user" tamanho={44} />
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 17, color: cor.texto }}>Seus dados estão protegidos</Text>
-            <Corpo style={{ color: cor.primaria, fontSize: 15 }}>Guardamos só o apelido, seus gostos e as questões que você fez.</Corpo>
+            <Corpo style={{ color: cor.texto2, fontSize: 15 }}>Guardamos só o apelido, seus gostos e as questões que você fez.</Corpo>
           </View>
         </View>
       </Cartao>
@@ -59,15 +61,6 @@ export function TelaIdentificacao({
 
 // ---------- 04 · Interesses ----------
 
-const INTERESSES: { id: string; texto: string; icone: Icone }[] = [
-  { id: 'futebol', texto: 'Futebol', icone: 'sports-soccer' },
-  { id: 'musica', texto: 'Música & Trap', icone: 'headphones' },
-  { id: 'games', texto: 'Videogames', icone: 'sports-esports' },
-  { id: 'skate', texto: 'Skate & Esportes', icone: 'skateboarding' },
-  { id: 'cinema', texto: 'Cinema & Séries', icone: 'movie' },
-  { id: 'tecnologia', texto: 'Tecnologia', icone: 'terminal' },
-  { id: 'arte', texto: 'Desenho & Arte', icone: 'palette' },
-];
 
 export function TelaInteresses({
   inicial = [],
@@ -107,14 +100,14 @@ export function TelaInteresses({
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Rotulo>Selecione até 3 universos</Rotulo>
         {sel.length > 0 ? (
-          <Text onPress={() => setSel([])} style={{ fontFamily: fonte.textoForte, fontSize: 13, color: cor.primaria }}>
-            Limpar seleção
-          </Text>
+          <Pressable onPress={() => setSel([])} accessibilityRole="button" hitSlop={8}>
+            <Text style={{ fontFamily: fonte.textoForte, fontSize: 13, color: cor.primaria }}>Limpar seleção</Text>
+          </Pressable>
         ) : null}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {INTERESSES.map((i) => (
-          <Chip key={i.id} icone={i.icone} texto={i.texto} ativo={sel.includes(i.id)} onPress={() => alternar(i.id)} />
+        {TEMAS.map((i) => (
+          <Chip key={i.id} icone={i.icone} texto={i.rotulo} ativo={sel.includes(i.id)} onPress={() => alternar(i.id)} />
         ))}
       </View>
       <Subtitulo centro>
@@ -141,7 +134,7 @@ export function TelaTurma({
       rodape={
         <>
           <BotaoPrimario seta carregando={carregando} desabilitado={codigo.trim().length < 4} onPress={() => onEntrar(codigo)}>
-            Confirmar e entrar na turma
+            Entrar na turma
           </BotaoPrimario>
           <BotaoTexto azul onPress={() => onEntrar('')}>
             Não tem código? Estude no modo livre
@@ -190,76 +183,95 @@ export function TelaQuestao({
   resultado,
   onAvancar,
   carregando,
+  alunoId,
 }: {
   questao: Questao;
   reforco?: boolean;
   apelido: string;
-  tema: string;
+  tema: Tema;
   onFechar: () => void;
-  onResponder: (alternativa: string, rascunho: string) => void;
+  onResponder: (alternativa: string, rascunho: string, analiseId?: string) => void;
   resultado?: { alternativa: string; res: ResponderRes };
   onAvancar?: () => void;
   carregando: boolean;
+  alunoId?: string; // habilita a foto da resolução
 }) {
   const [sel, setSel] = useState<string | null>(null);
   const [rascunho, setRascunho] = useState('');
+  const [analiseId, setAnaliseId] = useState<string | undefined>();
   const certa = resultado?.res.correta && resultado.alternativa === sel;
   const errada = resultado && !resultado.res.correta && resultado.alternativa === sel;
 
-  const rodape =
+  const feedback =
+    reforco && resultado && resultado.alternativa === sel ? (
+      <Cartao tom={certa ? 'destaque' : 'branco'} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, marginBottom: 10 }}>
+        <Bolha icone={certa ? 'check' : 'refresh'} tamanho={36} />
+        <Corpo style={{ flex: 1 }}>
+          {certa ? 'Correto! ' + (resultado.res.resolucao?.[1] ?? '') : 'Ainda não. ' + (DICAS[questao.habilidade_id] ?? 'Tente de novo.')}
+        </Corpo>
+      </Cartao>
+    ) : null;
+
+  const botao =
     reforco && certa ? (
       <BotaoPrimario seta onPress={onAvancar!}>
         Confirmar e avançar
       </BotaoPrimario>
     ) : (
-      <BotaoPrimario carregando={carregando} desabilitado={!sel} onPress={() => onResponder(sel!, rascunho)}>
+      <BotaoPrimario carregando={carregando} desabilitado={!sel || !!errada} onPress={() => onResponder(sel!, rascunho, analiseId)}>
         {reforco ? 'Confirmar' : 'Verificar resposta'}
       </BotaoPrimario>
     );
+  // no reforço, o feedback fica no rodapé, acima do botão: aparece sem rolar
+  const rodape = (
+    <>
+      {feedback}
+      {botao}
+    </>
+  );
 
   return (
     <Tela rodape={rodape}>
       <Topo
         esquerda="close"
         onEsquerda={onFechar}
-        centro={reforco ? <Etiqueta tom="branco">● Reforço rápido · 1 min</Etiqueta> : 'Função do 2º grau'}
+        centro={reforco ? <Etiqueta tom="branco">● Reforço rápido · 1 min</Etiqueta> : (questao.titulo ?? 'Questão')}
       />
       <Progresso valor={reforco ? 0.55 : 0.2} />
-      {reforco ? null : <Sobretitulo>Função do 2º grau · {tema}</Sobretitulo>}
+      {reforco ? null : <Sobretitulo>Personalizada · {tema.nome}</Sobretitulo>}
       <Titulo>{questao.titulo ?? 'Questão'}</Titulo>
 
       <Cartao tom="destaque">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Bolha icone={reforco ? 'help-outline' : 'sports-soccer'} tamanho={48} />
+            <Bolha icone={reforco ? 'help-outline' : tema.icone} tamanho={48} />
             {reforco ? <Rotulo>Fixação de conceito</Rotulo> : null}
           </View>
-          {reforco ? null : <Text style={{ fontFamily: fonte.texto, color: cor.texto2 }}>Modelo quadrático</Text>}
         </View>
         {reforco ? (
           <>
             <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 22, color: cor.texto }}>{questao.enunciado}</Text>
-            <Caixinha>
-              <Mono grande>{questao.expressao}</Mono>
-            </Caixinha>
+            {questao.expressao ? (
+              <Caixinha>
+                <Mono grande>{exibirExpressao(questao)}</Mono>
+              </Caixinha>
+            ) : null}
           </>
         ) : (
           <>
-            <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 24, color: cor.texto }}>{questao.expressao}</Text>
+            <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 24, color: cor.texto }}>{exibirExpressao(questao)}</Text>
             <Corpo>{questao.enunciado}</Corpo>
           </>
         )}
       </Cartao>
 
-      {!reforco || questao.habilidade_id === 'regra_sinais' ? (
+      {(!reforco && questao.habilidade_id === 'funcao_2grau') || (reforco && questao.habilidade_id === 'regra_sinais') ? (
         <Cartao tom="suave" style={{ alignItems: 'center' }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch' }}>
             <Text style={{ fontFamily: fonte.texto, color: cor.texto2 }}>
               {reforco ? 'Inversão de sinal na reta' : 'Curva da trajetória'}
             </Text>
-            <Text style={{ fontFamily: fonte.textoMedio, color: reforco ? cor.texto : cor.texto2 }}>
-              {reforco ? 'Oposto do oposto' : 't toca o solo em h = 0'}
-            </Text>
+            {reforco ? <Text style={{ fontFamily: fonte.textoMedio, color: cor.texto }}>Oposto do oposto</Text> : null}
           </View>
           {reforco ? <RetaInversao largura={300} /> : <Parabola largura={300} />}
         </Cartao>
@@ -278,12 +290,7 @@ export function TelaQuestao({
         ))}
       </View>
 
-      {reforco && resultado && resultado.alternativa === sel ? (
-        <Cartao tom={certa ? 'suave' : 'branco'} style={{ flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18 }}>
-          <Bolha icone={certa ? 'check' : 'refresh'} tamanho={40} />
-          <Corpo style={{ flex: 1 }}>{certa ? 'Correto! ' + (resultado.res.resolucao?.[1] ?? '') : 'Ainda não. ' + (DICAS[questao.habilidade_id] ?? 'Tente de novo.')}</Corpo>
-        </Cartao>
-      ) : null}
+      {!reforco && alunoId ? <FotoResolucao alunoId={alunoId} questaoId={questao.questao_id} onAnalise={setAnaliseId} /> : null}
 
       {reforco ? null : (
         <Cartao tom="suave" style={{ gap: 8 }}>
@@ -370,7 +377,7 @@ export function TelaExplicacao({
   carregando,
 }: {
   res: ResponderRes;
-  tema: string;
+  tema: Tema;
   onVoltar: () => void;
   onPraticar: () => void;
   carregando: boolean;
@@ -395,10 +402,12 @@ export function TelaExplicacao({
       </Cartao>
       <Cartao tom="suave">
         <Cabeca icone="swap-horiz" n={2} titulo="Substituindo o valor real" />
-        <Text style={{ fontFamily: fonte.titulo, fontSize: 28, textAlign: 'center', color: cor.texto }}>{e.formula}</Text>
+        <Text style={{ fontFamily: fonte.titulo, fontSize: 22, textAlign: 'center', color: cor.texto }}>
+          {e.formula}
+        </Text>
       </Cartao>
       <Cartao tom="cinza">
-        <Cabeca icone="sports-soccer" n={3} titulo={`No ${tema.toLowerCase()}`} />
+        <Cabeca icone={tema.icone} n={3} titulo={`Em ${tema.nome.toLowerCase()}`} />
         <Corpo>{e.exemplo}</Corpo>
       </Cartao>
     </Tela>
@@ -418,12 +427,12 @@ export function TelaSuperada({
 }) {
   const nome = nomeHabilidade(base);
   const passos = [
-    ['1. Questão da bola de futebol', 'Ponto de partida do diagnóstico'],
-    [`2. Ajuste em ${nome.toLowerCase()}: ${formula ?? ''}`, DICAS[base ?? ''] ?? 'Base revisada'],
-    ['3. Pré-requisito consolidado', 'Pronto para avançar com clareza'],
+    ['1. Questão original', 'Ponto de partida do diagnóstico', ''],
+    [`2. Ajuste em ${nome.toLowerCase()}`, DICAS[base ?? ''] ?? 'Base revisada', formula ?? ''],
+    ['3. Pré-requisito consolidado', 'Pronto para avançar com clareza', ''],
   ];
   return (
-    <Tela rodape={<BotaoPrimario onPress={onVoltar}>Voltar à questão da bola</BotaoPrimario>}>
+    <Tela rodape={<BotaoPrimario seta onPress={onVoltar}>Voltar à questão</BotaoPrimario>}>
       <View style={{ alignItems: 'center', gap: 16, marginTop: 24 }}>
         <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: cor.destaque, alignItems: 'center', justifyContent: 'center' }}>
           <MaterialIcons name="military-tech" size={48} color={cor.tinta} />
@@ -432,7 +441,7 @@ export function TelaSuperada({
         <Subtitulo centro>Pré-requisito revisado: {nome}</Subtitulo>
       </View>
       <Cartao tom="destaque" style={{ gap: 0 }}>
-        {passos.map(([t, d], i) => (
+        {passos.map(([t, d, f], i) => (
           <View key={i} style={{ flexDirection: 'row', gap: 16 }}>
             <View style={{ alignItems: 'center' }}>
               <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: cor.tinta, marginTop: 4 }} />
@@ -440,6 +449,11 @@ export function TelaSuperada({
             </View>
             <View style={{ flex: 1, paddingBottom: i < passos.length - 1 ? 22 : 0 }}>
               <Text style={{ fontFamily: fonte.textoMedio, fontSize: 17, color: cor.texto }}>{t}</Text>
+              {f ? (
+                <Text style={{ fontFamily: fonte.mono, fontSize: 17, color: cor.primaria }}>
+                  {f}
+                </Text>
+              ) : null}
               <Text style={{ fontFamily: fonte.texto, fontSize: 15, color: cor.texto2 }}>{d}</Text>
             </View>
           </View>
@@ -472,12 +486,14 @@ export function TelaRetorno({
   res,
   apelido,
   alternativa,
+  tema,
   onFechar,
 }: {
   questao: Questao;
   res: ResponderRes;
   apelido: string;
   alternativa: string;
+  tema: Tema;
   onFechar: () => void;
 }) {
   const certa = questao.alternativas.find((a) => a.id === alternativa)?.texto;
@@ -485,8 +501,9 @@ export function TelaRetorno({
     <Tela rodape={<BotaoPrimario seta onPress={onFechar}>Concluir</BotaoPrimario>}>
       <Topo esquerda="close" onEsquerda={onFechar} centro="Questão concluída" />
       <Progresso valor={1} />
-      <Titulo>{questao.titulo ?? 'Questão'} no Futebol</Titulo>
-      <Text style={{ fontFamily: fonte.texto, fontSize: 16, color: cor.texto2, marginTop: -12 }}>h(t) = −t² + 5t − 6</Text>
+      <Sobretitulo>Personalizada · {tema.nome}</Sobretitulo>
+      <Titulo>{questao.titulo ?? 'Questão'}</Titulo>
+      <Text style={{ fontFamily: fonte.texto, fontSize: 16, color: cor.texto2, marginTop: -12 }}>{exibirExpressao(questao)}</Text>
       <Cartao tom="destaque" style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
         <Bolha icone="check" tamanho={60} />
         <View style={{ flex: 1 }}>
@@ -508,10 +525,12 @@ export function TelaRetorno({
           ))}
         </Cartao>
       ) : null}
-      <Cartao tom="cinza" style={{ flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18 }}>
-        <Bolha icone="sports-soccer" tamanho={44} />
-        <Corpo style={{ flex: 1 }}>A bola toca o chão após subir e descer nos tempos 2 e 3 segundos.</Corpo>
-      </Cartao>
+      {questao.fechamento ? (
+        <Cartao tom="cinza" style={{ flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18 }}>
+          <Bolha icone={tema.icone} tamanho={44} />
+          <Corpo style={{ flex: 1 }}>{questao.fechamento}</Corpo>
+        </Cartao>
+      ) : null}
     </Tela>
   );
 }
