@@ -3,7 +3,7 @@ Espelhado em app/src/api/types.ts — mantenha os dois em sincronia."""
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 # Os 3 erros conhecidos (CONTRATO.md › Rota 3). Cada alternativa errada é um deles.
 Lacuna = Literal["sinal_menos_b", "delta_sinal", "divide_so_raiz"]
@@ -71,6 +71,22 @@ class Proximo(BaseModel):
     habilidade_id: str | None = None
     voltar_para: str | None = None
     questao_id: str | None = None
+
+    @model_validator(mode="after")
+    def _campos_do_tipo(self) -> "Proximo":
+        """Garante as combinações que o app espera (união discriminada em types.ts)."""
+        exigidos = _CAMPOS_PROXIMO[self.tipo]
+        preenchidos = {c for c in ("habilidade_id", "voltar_para", "questao_id") if getattr(self, c) is not None}
+        if preenchidos != exigidos:
+            raise ValueError(f"proximo.tipo={self.tipo} exige exatamente {sorted(exigidos)}, veio {sorted(preenchidos)}")
+        return self
+
+
+_CAMPOS_PROXIMO = {
+    "questao_base": {"habilidade_id", "voltar_para"},
+    "voltar": {"questao_id"},
+    "avancar": set(),
+}
 
 
 class ResponderOut(BaseModel):

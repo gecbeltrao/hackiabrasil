@@ -1,4 +1,15 @@
-import type { Aluno, Painel, Prerequisito, Questao, RespostaOut, Turma } from './types';
+import type {
+  EntrarIn,
+  EntrarOut,
+  Habilidade,
+  Modelo,
+  ModeloIn,
+  Painel,
+  QuestaoIn,
+  QuestaoOut,
+  ResponderIn,
+  ResponderOut,
+} from './types';
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
 
@@ -11,17 +22,18 @@ async function req<T>(caminho: string, init?: RequestInit): Promise<T> {
   return r.json() as Promise<T>;
 }
 
-const post = <T,>(caminho: string, corpo?: unknown) =>
-  req<T>(caminho, { method: 'POST', body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+const post = <T,>(caminho: string, corpo: unknown) =>
+  req<T>(caminho, { method: 'POST', body: JSON.stringify(corpo) });
 
+// Rotas do CONTRATO.md
 export const api = {
   health: () => req<{ status: string }>('/health'),
-  prerequisitos: (assuntoId: string) => req<Prerequisito[]>(`/assuntos/${assuntoId}/prerequisitos`),
-  criarTurma: (nome: string) => post<Turma>('/turmas', { nome }),
-  entrarTurma: (codigo: string, apelido: string, gostos: string[]) =>
-    post<Aluno>('/turmas/entrar', { codigo, apelido, gostos }),
-  painel: (turmaId: string) => req<Painel>(`/turmas/${turmaId}/painel`),
-  proximaQuestao: (alunoId: string) => post<Questao>(`/questoes/proxima?aluno_id=${alunoId}`),
-  responder: (questaoId: string, alunoId: string, alternativaId: string) =>
-    post<RespostaOut>(`/questoes/${questaoId}/responder`, { aluno_id: alunoId, alternativa_id: alternativaId }),
+  entrar: (dados: EntrarIn) => post<EntrarOut>('/entrar', dados),
+  questao: (dados: QuestaoIn) => post<QuestaoOut>('/questao', dados),
+  responder: (dados: ResponderIn) => post<ResponderOut>('/responder', dados),
+  painel: (turmaId: string) => req<Painel>(`/turma/${encodeURIComponent(turmaId)}/painel`),
+  // Rotas menores (ainda 501 no backend)
+  prerequisitos: (assunto: string) =>
+    req<Habilidade[]>(`/prerequisitos?assunto=${encodeURIComponent(assunto)}`),
+  criarModelo: (dados: ModeloIn) => post<Modelo>('/modelos', dados),
 };

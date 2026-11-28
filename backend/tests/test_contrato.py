@@ -113,6 +113,23 @@ def test_responder_questao_inexistente_404():
     assert r.status_code == 404
 
 
+@pytest.mark.parametrize(
+    "campos",
+    [
+        {"tipo": "questao_base", "habilidade_id": "regra_sinais"},  # falta voltar_para
+        {"tipo": "voltar"},  # falta questao_id
+        {"tipo": "avancar", "questao_id": "q1"},  # campo a mais
+    ],
+)
+def test_proximo_rejeita_combinacao_fora_do_contrato(campos):
+    from pydantic import ValidationError
+
+    from app.schemas import Proximo
+
+    with pytest.raises(ValidationError):
+        Proximo(**campos)
+
+
 # --- 4. /painel ---
 
 def test_painel_formato():

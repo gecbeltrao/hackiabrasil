@@ -20,7 +20,8 @@ app/src/components/     Tela, RoughRect (exemplo rough.js + svg)
 app/src/lib/supabase.ts cliente Supabase (Realtime)
 
 backend/main.py         app FastAPI
-backend/app/routers/    assuntos, turmas, alunos, questoes (stubs 501)
+backend/app/routers/    rotas do CONTRATO.md (/entrar, /questao, /responder, /turma/{id}/painel)
+backend/app/mocks.py    respostas falsas do caso da Ana, até a lógica real ficar pronta
 backend/app/services/   matematica (SymPy), ia (funções da IA), devin (cliente API v3)
 backend/app/schemas.py  modelos Pydantic
 backend/app/db.py       cliente Supabase
@@ -41,6 +42,8 @@ copy .env.example .env
 ```
 
 Documentação da API: http://localhost:8000/docs
+
+Testes: `.venv\Scripts\pip install -r requirements-dev.txt` e `.venv\Scripts\pytest`
 
 App:
 
