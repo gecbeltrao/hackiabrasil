@@ -1,9 +1,14 @@
 import re
 
 from fastapi import APIRouter, Depends, HTTPException
+from starlette.concurrency import run_in_threadpool
 
 from app.db import Repo, get_repo
-from app.schemas import EntrarIn, EntrarOut
+from app.schemas import AlunoDetalhe, AtividadeDoAluno, EntrarIn, EntrarOut, HabilidadeDoAluno, TurmaDoAluno
+from app.services.painel import memoria_de, prerequisitos_do_assunto, resumo_do_aluno
+from app.services.questoes import CONTEUDOS
+
+ASSUNTO_PADRAO = "funcao_2grau"  # modo livre sem assunto escolhido
 
 router = APIRouter(tags=["alunos"])
 
@@ -44,7 +49,38 @@ def entrar(dados: EntrarIn, repo: Repo = Depends(get_repo)):
     )
 
 
-@router.get("/aluno/{aluno_id}")
-async def detalhe(aluno_id: str):
-    """Detalhe do aluno no painel (rota menor, #15)."""
-    raise HTTPException(501, "TODO(#15)")
+def _detalhe(repo: Repo, aluno_id: str) -> AlunoDetalhe:
+    aluno = repo.aluno(aluno_id)
+    if aluno is None:
+        raise HTTPException(404, f"Aluno '{aluno_id}' não encontrado")
+    banco = repo.habilidades()
+    nomes = {**{c.id: c.titulo for c in CONTEUDOS.values()}, **{h: r["titulo"] for h, r in banco.items()}}
+    turma = repo.turma(aluno["turma_id"]) if aluno["turma_id"] else None
+    assunto = turma["assunto"] if turma else ASSUNTO_PADRAO
+    habilidades = prerequisitos_do_assunto(assunto)
+    m = memoria_de(aluno)
+    r = resumo_do_aluno(m, habilidades)
+    return AlunoDetalhe(
+        id=aluno["id"], apelido=aluno["apelido"], gostos=aluno["gostos"],
+        turma=TurmaDoAluno(**turma, assunto_titulo=nomes.get(turma["assunto"], turma["assunto"])) if turma else None,
+        assunto=assunto, assunto_titulo=nomes.get(assunto, assunto),
+        questoes_feitas=r["questoes_feitas"], acertos=r["acertos"], taxa_acerto=r["taxa_acerto"], status=r["status"],
+        habilidades=[
+            HabilidadeDoAluno(
+                id=h, titulo=nomes.get(h, h), descricao=(banco.get(h) or {}).get("descricao"), status=r["habilidades"][h],
+            )
+            for h in habilidades
+        ],
+        lacunas_abertas=r["lacunas_abertas"],
+        atividades=[
+            AtividadeDoAluno(id=mo["id"], habilidade_id=mo["habilidade_id"],
+                             titulo=mo["contexto_base"] or nomes.get(mo["habilidade_id"], mo["habilidade_id"]))
+            for mo in (repo.modelos_da_turma(turma["id"]) if turma else [])
+        ],
+    )
+
+
+@router.get("/aluno/{aluno_id}", response_model=AlunoDetalhe)
+async def detalhe(aluno_id: str, repo: Repo = Depends(get_repo, scope="function")):
+    """Detalhe do aluno: no painel da professora e nas telas do próprio aluno (início, trilha, progresso)."""
+    return await run_in_threadpool(_detalhe, repo, aluno_id)
