@@ -83,7 +83,7 @@ async def _preparar(key: str, gostos: list[str], contexto: str, expressao: str, 
             "pergunta": {"type": "string", "enum": _redacoes_pergunta(gostos)},
         }}
         dados = {"contexto_base": ia.notacao_exibicao(contexto), "expressao": ia.notacao_exibicao(expressao), "gostos": gostos_redacao, "refinamentos": refinamentos or [], "explicacoes_revisadas": bases, "perfil": _pergunta_fixa(gostos)}
-        prompt = ia._INSTRUCAO + "Produza o pacote completo em uma resposta. Preserve a expressão, a ordem de todos os números e a pergunta do enunciado. Use notação de exibição (², −, sem sintaxe Python), não inclua solução. Reformule cada explicação sem alterar sua fórmula nem seus números. A pergunta de perfil deve ser uma redação do catálogo do schema, sem mudar opções. " + json.dumps(dados, ensure_ascii=False)
+        prompt = ia._INSTRUCAO + "Produza o pacote completo em uma resposta. " + ia.PEDIDO_CENARIO + "Preserve a expressão, a ordem de todos os números e a pergunta do enunciado. Use notação de exibição (², −, sem sintaxe Python), não inclua solução. Reformule cada explicação sem alterar sua fórmula nem seus números. A pergunta de perfil deve ser uma redação do catálogo do schema, sem mudar opções. " + json.dumps(dados, ensure_ascii=False)
         data = await gerar_estruturado(prompt, schema)
         data = data if isinstance(data, dict) else {}
         explicacoes = data.get("explicacoes")

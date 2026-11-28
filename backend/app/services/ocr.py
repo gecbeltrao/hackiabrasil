@@ -178,8 +178,11 @@ async def _devin_com_foto(foto: bytes, nome: str, tipo: str, prompt: str) -> tup
             limite = time.monotonic() + OCR_TIMEOUT
             while time.monotonic() < limite:
                 s = await req("GET", f"/sessions/{quote(sid, safe='')}")
-                if isinstance(s.get("structured_output"), dict) and s["structured_output"]:
-                    return s["structured_output"], url
+                saida = s.get("structured_output")
+                # Só aceita a saída quando o turno acabou: durante "working" ela pode ser rascunho.
+                turno_encerrado = s.get("status") == "exit" or s.get("status_detail") in ("finished", "waiting_for_user")
+                if turno_encerrado and isinstance(saida, dict) and saida:
+                    return saida, url
                 if s.get("status") in ("exit", "error", "suspended"):
                     raise DevinErro(f"sessão terminou sem resposta ({s.get('status')}/{s.get('status_detail')})")
                 await asyncio.sleep(OCR_INTERVALO)

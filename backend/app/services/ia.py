@@ -61,16 +61,22 @@ def contextualizar_fallback(contexto_base: str, expressao: str, gostos: list[str
     return prefixos.get(_tema(gostos), "Pense em uma situação do cotidiano. ") + notacao_exibicao(contexto_base)
 
 
+# Sem isto o Devin devolvia o enunciado igual ao original, sem o gosto do aluno (testado em 28/11).
+PEDIDO_CENARIO = "No enunciado, comece com UMA frase curta de cenário ligada ao primeiro gosto da lista gostos (ex.: skate, futebol, música), sem números novos, e depois mantenha a pergunta e a expressão. "
+
+
 def selecionar_enunciado(data: object, contexto_base: str, expressao: str, gostos: list[str]) -> str:
     if _texto_valido(data, ("enunciado",)):
         texto = notacao_exibicao(data["enunciado"].strip())
-        if validar_enunciado(texto, contexto_base, expressao):
+        # Igual à base = sem cenário do aluno: o texto pronto (com o gosto) é melhor.
+        sem_cenario = _normalizar(texto).rstrip(".") == _normalizar(notacao_exibicao(contexto_base)).rstrip(".")
+        if validar_enunciado(texto, contexto_base, expressao) and not sem_cenario:
             return texto
     return contextualizar_fallback(contexto_base, expressao, gostos)
 
 
 async def contextualizar(contexto_base: str, expressao: str, gostos: list[str]) -> str:
-    data = await gerar_estruturado(_INSTRUCAO + "Reescreva apenas o cenário do enunciado, preservando literalmente a expressão, todos os números e a pergunta; não inclua solução. " + json.dumps({"contexto_base": contexto_base, "expressao": expressao, "gostos": gostos_validos(gostos)}, ensure_ascii=False), schema_textos("enunciado"))
+    data = await gerar_estruturado(_INSTRUCAO + PEDIDO_CENARIO + "Reescreva apenas o cenário do enunciado, preservando literalmente a expressão, todos os números e a pergunta; não inclua solução. " + json.dumps({"contexto_base": contexto_base, "expressao": expressao, "gostos": gostos_validos(gostos)}, ensure_ascii=False), schema_textos("enunciado"))
     return selecionar_enunciado(data, contexto_base, expressao, gostos)
 
 

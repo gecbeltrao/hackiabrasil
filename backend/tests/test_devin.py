@@ -129,3 +129,30 @@ def test_delete_best_effort_sem_excecao():
             return httpx.Response(200, json={"session_id": "s1", "status": "suspended"})
         raise httpx.ConnectError("sem rede", request=request)
     assert asyncio.run(DevinClient(transport=httpx.MockTransport(handler)).gerar("p", {})) is None
+
+
+def test_saida_final_com_waiting_for_user_e_aceita():
+    """Caso real (28/11): o Devin entrega a saída e fica em running/waiting_for_user.
+    Antes a saída era descartada como abandono e tudo caía no texto pronto."""
+    requests = []
+    responses = [
+        {"session_id": "s1", "status": "new"},
+        {"status": "running", "status_detail": "working", "structured_output": {"texto": "rascunho"}},
+        {"status": "running", "status_detail": "waiting_for_user", "structured_output": {"texto": "final"}},
+    ]
+    async def handler(request):
+        requests.append(request)
+        return httpx.Response(200, json=responses.pop(0))
+    assert asyncio.run(DevinClient(transport=httpx.MockTransport(handler)).gerar("p", {"type": "object"})) == {"texto": "final"}
+    assert "DELETE" not in [r.method for r in requests]
+
+
+def test_waiting_for_user_sem_saida_continua_abandono():
+    responses = [
+        {"session_id": "s1", "status": "new"},
+        {"status": "running", "status_detail": "waiting_for_user", "structured_output": None},
+        {},
+    ]
+    async def handler(request):
+        return httpx.Response(200, json=responses.pop(0))
+    assert asyncio.run(DevinClient(transport=httpx.MockTransport(handler)).gerar("p", {})) is None
