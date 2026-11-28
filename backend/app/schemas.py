@@ -56,6 +56,7 @@ class ResponderIn(BaseModel):
     questao_id: str
     alternativa_id: str
     resolucao: str | None = None
+    analise_id: str | None = Field(None, description="Foto da resolução enviada antes em POST /resolucao/foto.")
 
 
 class Explicacao(BaseModel):
@@ -100,6 +101,31 @@ class ResponderOut(BaseModel):
     explicacao: Explicacao | None = None
     desenho: str | None = Field(None, description="Chave do desenho rough.js no app.")
     proximo: Proximo
+
+
+# --- 3b. Foto da resolução: POST /resolucao/foto e GET /resolucao/{id} --------
+# Espelhado em app/src/api-foto.ts.
+
+class PassoLido(BaseModel):
+    n: int
+    texto: str = Field(description="A linha como o aluno escreveu (OCR).")
+    correto: bool
+
+
+class ErroResolucao(BaseModel):
+    passo: int
+    descricao: str = Field(description="Fala com o aluno: o que mudou naquele passo.")
+    lacuna: Lacuna | None = None
+
+
+class AnaliseOut(BaseModel):
+    analise_id: str
+    status: Literal["processando", "pronta", "erro"]
+    passos: list[PassoLido] | None = None
+    erro: ErroResolucao | None = None
+    mensagem: str | None = Field(None, description="Motivo quando status = erro.")
+    fonte: Literal["devin", "mock"] | None = None
+    devin_url: str | None = Field(None, description="Sessão no app do Devin, para depurar.")
 
 
 # --- 4. GET /turma/{turma_id}/painel ----------------------------------------
