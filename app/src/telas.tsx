@@ -123,10 +123,14 @@ export function TelaTurma({
   onVoltar,
   onEntrar,
   carregando,
+  erro,
+  onEditar,
 }: {
   onVoltar: () => void;
   onEntrar: (codigo: string) => void;
   carregando: boolean;
+  erro?: string | null;
+  onEditar?: () => void;
 }) {
   const [codigo, setCodigo] = useState('');
   return (
@@ -153,8 +157,12 @@ export function TelaTurma({
           placeholder="MAT10A"
           autoCapitalize="characters"
           value={codigo}
-          onChangeText={(t) => setCodigo(t.toUpperCase())}
+          onChangeText={(t) => {
+            setCodigo(t.toUpperCase());
+            onEditar?.();
+          }}
         />
+        {erro ? <Corpo style={{ color: cor.erro, fontSize: 15 }}>{erro}</Corpo> : null}
       </Cartao>
       <Cartao tom="suave">
         <View style={{ flexDirection: 'row', gap: 16 }}>

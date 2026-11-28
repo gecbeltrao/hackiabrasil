@@ -70,13 +70,26 @@ export interface ResponderRes {
 
 // ---------- Cliente real ----------
 
+// Erro HTTP do backend; `detalhe` é o `detail` da resposta, quando vier texto.
+export class ErroApi extends Error {
+  constructor(
+    readonly status: number,
+    readonly detalhe?: string,
+  ) {
+    super(detalhe ?? `HTTP ${status}`);
+  }
+}
+
 async function post<T>(path: string, body: unknown): Promise<T> {
   const r = await fetch(API_URL + path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!r.ok) throw new Error(`${path} falhou: ${r.status}`);
+  if (!r.ok) {
+    const corpo = await r.json().catch(() => null);
+    throw new ErroApi(r.status, typeof corpo?.detail === 'string' ? corpo.detail : undefined);
+  }
   return r.json() as Promise<T>;
 }
 
@@ -352,8 +365,10 @@ export const api = USE_MOCK
     };
 
 // Para reabrir uma questão já gerada (proximo.tipo === 'voltar').
-// No backend real isso pode virar GET /questao/{id}; no mock vem do cache.
+// No mock vem do cache. O backend real ainda não tem GET /questao/{id}: devolve
+// undefined e quem chama reusa a questão que já tem (a do mock tem outra ordem de alternativas).
 export async function buscarQuestao(questao_id: string): Promise<Questao | undefined> {
+  if (!USE_MOCK) return undefined;
   const q = QUESTOES[questao_id];
   return q && personalizar(q);
 }

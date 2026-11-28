@@ -3,7 +3,7 @@ import { Kalam_400Regular, Kalam_700Bold } from '@expo-google-fonts/kalam';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { api, buscarQuestao, Questao, ResponderRes } from './src/api';
+import { api, buscarQuestao, ErroApi, Questao, ResponderRes } from './src/api';
 import {
   TelaDiagnostico,
   TelaExplicacao,
@@ -47,6 +47,7 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
   const [alunoId, setAlunoId] = useState('');
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroTurma, setErroTurma] = useState<string | null>(null); // código errado: mostra no formulário
 
   const [original, setOriginal] = useState<Questao | null>(null); // questão do assunto
   const [base, setBase] = useState<Questao | null>(null); // questão de reforço
@@ -71,7 +72,17 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
 
   const entrar = (codigo: string) =>
     tentar(async () => {
-      const a = await api.entrar({ codigo_turma: codigo, apelido, gostos });
+      setErroTurma(null);
+      let a;
+      try {
+        a = await api.entrar({ codigo_turma: codigo, apelido, gostos });
+      } catch (e) {
+        if (e instanceof ErroApi && (e.status === 404 || e.status === 422)) {
+          setErroTurma(e.status === 404 && e.detalhe ? e.detalhe : 'Código inválido. Confira com a professora.');
+          return;
+        }
+        throw e;
+      }
       setAlunoId(a.aluno_id);
       salvarSessao({ apelido, gostos, turma: a.turma_id });
       // modo livre ainda não tem escolha de assunto na demo: cai em função do 2º grau
@@ -118,7 +129,7 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
     tentar(async () => {
       const p = resultado?.res.proximo;
       const id = p?.tipo === 'voltar' ? p.questao_id : original!.questao_id;
-      const q = (await buscarQuestao(id)) ?? original!;
+      const q = id === original!.questao_id ? original! : ((await buscarQuestao(id)) ?? original!);
       setOriginal(q);
       setResultado(undefined);
       setChave((k) => k + 1);
@@ -170,7 +181,18 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
       case 'assunto':
         return <TelaAssunto onVoltar={() => setEtapa('modo')} onComecar={() => entrar('')} carregando={carregando} />;
       case 'turma':
-        return <TelaTurma onVoltar={() => setEtapa('modo')} onEntrar={entrar} carregando={carregando} />;
+        return (
+          <TelaTurma
+            onVoltar={() => {
+              setErroTurma(null);
+              setEtapa('modo');
+            }}
+            onEntrar={entrar}
+            carregando={carregando}
+            erro={erroTurma}
+            onEditar={() => setErroTurma(null)}
+          />
+        );
       case 'partida':
         return <TelaPartida tema={tema.nome} onComecar={() => setEtapa('questao')} />;
       case 'questao':
