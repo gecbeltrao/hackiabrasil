@@ -53,7 +53,13 @@ def notacao_exibicao(texto: str) -> str:
     texto = texto.replace("**2", "²").replace("**3", "³")
     texto = re.sub(r"\*\*(\d+)", r"^\1", texto)
     texto = re.sub(r"(\d)\*([a-zA-Z])", r"\1\2", texto)
-    return texto.replace("*", "·").replace("-", "−")
+    return re.sub(r"-", _sinal_ou_hifen, texto.replace("*", "·"))
+
+
+def _sinal_ou_hifen(m: re.Match) -> str:
+    antes = re.search(r"[^\W\d_]*$", m.string[:m.start()]).group()
+    depois = re.match(r"[^\W\d_]*", m.string[m.end():]).group()
+    return "-" if antes and depois and max(len(antes), len(depois)) >= 2 else "−"
 
 
 def contextualizar_fallback(contexto_base: str, expressao: str, gostos: list[str]) -> str:
@@ -134,6 +140,17 @@ async def escrever_alerta(lacuna: str, afetados: int, total: int, ajudantes: lis
     if _texto_valido(data, ("texto",)) and Counter(_numeros(data["texto"])) == Counter(_numeros(base)):
         return data["texto"].strip()
     return base
+
+
+async def escrever_acao_alerta(lacuna: str) -> str | None:
+    data = await gerar_estruturado(
+        _INSTRUCAO + f"Para a lacuna {lacuna}, escreva só uma sugestão pedagógica curta. "
+        "Evite números e referências a contagens, turmas ou ajudantes.",
+        schema_textos("texto"),
+    )
+    if _texto_valido(data, ("texto",)) and not any(c.isnumeric() for c in data["texto"]):
+        return data["texto"].strip()
+    return None
 
 
 MAX_PREREQUISITOS = 8

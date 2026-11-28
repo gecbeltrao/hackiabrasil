@@ -64,6 +64,18 @@ def _gostos(historico: memoria.MemoriaAluno) -> list[str]:
     return perfil.gostos
 
 
+def contexto_da_questao(gerada: QuestaoGerada, modelo: dict | None) -> tuple[str, str]:
+    expressao = gerada.expressao or ""
+    contexto = (modelo and modelo["contexto_base"]) or gerada.enunciado
+    if gerada.habilidade_id == "funcao_2grau":
+        # O contexto da professora ("Altura da bola num chute") ganha sempre a pergunta com a equação.
+        pergunta = f"ncontre as raízes de {ia.notacao_exibicao(expressao)} = 0."
+        base = ((modelo and modelo["contexto_base"]) or "").strip().rstrip(".:")
+        contexto = f"{base}: e{pergunta}" if base else f"E{pergunta}"
+
+    return contexto, expressao
+
+
 @router.post("/questao", response_model=QuestaoOut, response_model_exclude_none=True)
 async def questao(dados: QuestaoIn, repo: Repo = Depends(get_repo, scope="function")):
     """Gera e persiste a questão antes de devolver somente seus campos públicos."""
@@ -78,13 +90,7 @@ async def questao(dados: QuestaoIn, repo: Repo = Depends(get_repo, scope="functi
     except ModeloInvalido as e:
         raise HTTPException(422, "O modelo desta habilidade não gerou uma questão válida") from e
 
-    expressao = gerada.expressao or ""
-    contexto = (modelo and modelo["contexto_base"]) or gerada.enunciado
-    if habilidade == "funcao_2grau":
-        # O contexto da professora ("Altura da bola num chute") ganha sempre a pergunta com a equação.
-        pergunta = f"ncontre as raízes de {ia.notacao_exibicao(expressao)} = 0."
-        base = ((modelo and modelo["contexto_base"]) or "").strip().rstrip(".:")
-        contexto = f"{base}: e{pergunta}" if base else f"E{pergunta}"
+    contexto, expressao = contexto_da_questao(gerada, modelo)
 
     historico = _memoria(aluno)
     gostos = _gostos(historico)

@@ -101,7 +101,7 @@ class ContextoAprendiz(_Modelo):
 
 
 def new_memory(apelido: str, gostos: list[str]) -> MemoriaAluno:
-    return MemoriaAluno(apelido=apelido.strip(), gostos=list(dict.fromkeys(g.strip().lower() for g in gostos if g.strip().lower() in CATALOGO_GOSTOS))[:3])
+    return MemoriaAluno(apelido=apelido.strip(), gostos=list(dict.fromkeys(g.strip().lower() for g in gostos if isinstance(g, str) and g.strip().lower() in CATALOGO_GOSTOS))[:3])
 
 
 def atualizar_refinamentos(memoria: MemoriaAluno, refinamentos: list[str]) -> MemoriaAluno:
