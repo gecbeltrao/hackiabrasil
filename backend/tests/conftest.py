@@ -64,6 +64,43 @@ class FakeRepo:
         self.memorias[aluno_id] = deepcopy(memoria)
 
 
+    # --- rotas menores (#15) ---
+    habilidades = [
+        {"id": "funcao_2grau", "titulo": "Função do 2º grau", "prerequisitos": ["potencias", "regra_sinais", "equacao_2grau", "bhaskara"]},
+        {"id": "bhaskara", "titulo": "Fórmula de Bhaskara", "prerequisitos": ["regra_sinais", "potencias", "fracoes"]},
+        {"id": "equacao_2grau", "titulo": "Equação do 2º grau", "prerequisitos": ["potencias", "regra_sinais"]},
+        {"id": "regra_sinais", "titulo": "Regra de sinais", "prerequisitos": []},
+        {"id": "potencias", "titulo": "Potências", "prerequisitos": ["regra_sinais"]},
+        {"id": "fracoes", "titulo": "Frações", "prerequisitos": []},
+    ]
+
+    def mapa_habilidades(self, raiz: str) -> list[dict]:
+        por_id = {h["id"]: h for h in self.habilidades}
+        vistos, pilha = set(), [raiz]
+        while pilha:
+            atual = pilha.pop()
+            if atual in por_id and atual not in vistos:
+                vistos.add(atual)
+                pilha.extend(por_id[atual]["prerequisitos"])
+        return deepcopy(sorted((por_id[i] for i in vistos), key=lambda h: h["id"]))
+
+    def criar_modelo(self, modelo: dict) -> str:
+        self.modelos_salvos = getattr(self, "modelos_salvos", [])
+        self.modelos_salvos.append(deepcopy(modelo))
+        return str(uuid.uuid4())
+
+    def detalhe_aluno(self, aluno_id: str) -> dict | None:
+        aluno = next((a for a in self.alunos if a["id"] == aluno_id), None)
+        if aluno is None:
+            return None
+        respostas = [r for r in self.respostas if r["aluno_id"] == aluno_id]
+        return {
+            "id": aluno["id"], "apelido": aluno["apelido"], "turma_id": aluno["turma_id"],
+            "memoria": deepcopy(self.memorias.get(aluno_id)),
+            "questoes_feitas": len(respostas), "acertos": sum(r["correta"] for r in respostas),
+        }
+
+
 @pytest.fixture(autouse=True)
 def db():
     fake = FakeRepo()

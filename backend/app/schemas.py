@@ -155,12 +155,28 @@ class Habilidade(BaseModel):
 
 
 class ModeloIn(BaseModel):
-    habilidade_id: str
-    a: int
-    b: int
-    c: int
-    contexto_base: str
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    habilidade_id: str = Field(min_length=1, max_length=60)
+    a: int = Field(ge=-100, le=100)
+    b: int = Field(ge=-100, le=100)
+    c: int = Field(ge=-100, le=100)
+    contexto_base: str = Field(min_length=1, max_length=500)
 
 
 class Modelo(ModeloIn):
     id: str
+
+
+class AlunoDetalhe(BaseModel):
+    """GET /aluno/{id}: listas de habilidade_id, a partir da memória do aluno."""
+
+    id: str
+    apelido: str
+    turma_id: str | None
+    dominados: list[str]
+    com_dificuldade: list[str]
+    aprendendo: list[str]
+    lacunas_abertas: list[Lacuna]
+    questoes_feitas: int = Field(ge=0)
+    taxa_acerto: float = Field(ge=0, le=1)

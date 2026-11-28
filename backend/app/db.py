@@ -127,5 +127,51 @@ class Repo:
         )
 
 
+    def _varios(self, sql: str, params: tuple) -> list[dict]:
+        try:
+            return self.conn.execute(sql, params).fetchall()
+        except psycopg.Error as e:
+            raise _indisponivel(e) from e
+
+    def mapa_habilidades(self, raiz: str) -> list[dict]:
+        """A habilidade e todos os seus pré-requisitos (tabela habilidades, feita à mão)."""
+        return self._varios(
+            """
+            with recursive mapa(id) as (
+                select id from habilidades where id = %s
+                union
+                select unnest(h.prerequisitos) from habilidades h join mapa m on h.id = m.id
+            )
+            select h.id, h.titulo, h.prerequisitos from habilidades h join mapa m on m.id = h.id order by h.id
+            """,
+            (raiz,),
+        )
+
+    def criar_modelo(self, modelo: dict) -> str:
+        """Mesmo (habilidade, a, b, c) já salvo: atualiza o contexto e devolve o mesmo id."""
+        linha = self._um(
+            """
+            insert into modelos (habilidade_id, a, b, c, contexto_base) values (%s, %s, %s, %s, %s)
+            on conflict (habilidade_id, a, b, c) do update set contexto_base = excluded.contexto_base
+            returning id::text as id
+            """,
+            (modelo["habilidade_id"], modelo["a"], modelo["b"], modelo["c"], modelo["contexto_base"]),
+        )
+        return linha["id"]
+
+    def detalhe_aluno(self, aluno_id: str) -> dict | None:
+        """{'id', 'apelido', 'turma_id', 'memoria', 'questoes_feitas', 'acertos'} ou None."""
+        return self._um(
+            """
+            select a.id::text as id, a.apelido, a.turma_id::text as turma_id, a.memoria,
+                   count(r.id)::int as questoes_feitas, count(r.id) filter (where r.correta)::int as acertos
+              from alunos a left join respostas r on r.aluno_id = a.id
+             where a.id::text = %s
+             group by a.id
+            """,
+            (aluno_id,),
+        )
+
+
 def get_repo(conn: psycopg.Connection = Depends(get_db, scope="function")) -> Repo:
     return Repo(conn)

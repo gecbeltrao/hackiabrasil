@@ -130,9 +130,49 @@ async def escrever_alerta(lacuna: str, afetados: int, total: int, ajudantes: lis
     return base
 
 
+MAX_PREREQUISITOS = 8
+_ID_HABILIDADE = re.compile(r"[a-z0-9_]{1,40}")
+
+_SCHEMA_PREREQUISITOS = {
+    "type": "object",
+    "properties": {"habilidades": {"type": "array", "minItems": 1, "maxItems": MAX_PREREQUISITOS, "items": {
+        "type": "object",
+        "properties": {
+            "id": {"type": "string", "pattern": "^[a-z0-9_]{1,40}$"},
+            "titulo": {"type": "string", "minLength": 1, "maxLength": 80},
+            "prerequisitos": {"type": "array", "items": {"type": "string"}, "maxItems": MAX_PREREQUISITOS},
+        },
+        "required": ["id", "titulo", "prerequisitos"],
+        "additionalProperties": False,
+    }}},
+    "required": ["habilidades"],
+    "additionalProperties": False,
+}
+
+
+def selecionar_prerequisitos(data: object) -> list[Habilidade]:
+    """Valida o mapa da IA: ids únicos, pré-requisitos só entre os ids do mapa. Inválido -> []."""
+    itens = data.get("habilidades") if isinstance(data, dict) else None
+    if not isinstance(itens, list) or not 0 < len(itens) <= MAX_PREREQUISITOS:
+        return []
+    try:
+        mapa = [Habilidade.model_validate(h) for h in itens]
+    except ValueError:
+        return []
+    ids = [h.id for h in mapa]
+    if len(set(ids)) != len(ids) or not all(_ID_HABILIDADE.fullmatch(i) for i in ids):
+        return []
+    if any(not h.titulo.strip() or len(h.titulo) > 80 for h in mapa):
+        return []
+    if any(p not in ids or p == h.id for h in mapa for p in h.prerequisitos):
+        return []
+    return mapa
+
+
 async def gerar_prerequisitos(tema: str) -> list[Habilidade]:
-    """Mapa de pré-requisitos (fora das issues #9/#10)."""
-    raise NotImplementedError
+    """Modo livre, assunto fora do mapa feito à mão: a IA propõe o mapa. Falhou ou veio inválido -> []."""
+    data = await gerar_estruturado(_INSTRUCAO + "Liste o assunto e as habilidades que o aluno precisa dominar antes dele, do ensino fundamental ao médio, com ids curtos em snake_case e os pré-requisitos de cada uma (apenas ids da própria lista). " + json.dumps({"assunto": tema}, ensure_ascii=False), _SCHEMA_PREREQUISITOS)
+    return selecionar_prerequisitos(data)
 
 
 async def diagnosticar(resolucao: str) -> str:

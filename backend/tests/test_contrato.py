@@ -237,18 +237,3 @@ def test_painel_formato():
     assert alerta["afetados"] / corpo["turma"]["total_alunos"] >= 0.3
     for a in corpo["alunos"]:
         assert set(a) == {"id", "apelido", "taxa_acerto", "status"}
-
-
-# --- Rotas menores ainda não implementadas ---
-
-@pytest.mark.parametrize(
-    ("metodo", "caminho", "corpo"),
-    [
-        ("get", "/prerequisitos?assunto=funcao_2grau", None),
-        ("post", "/modelos", {"habilidade_id": "funcao_2grau", "a": 1, "b": -5, "c": 6, "contexto_base": "x"}),
-        ("get", "/aluno/a1", None),
-    ],
-)
-def test_rotas_menores_501(metodo, caminho, corpo):
-    r = getattr(client, metodo)(caminho, json=corpo) if corpo else getattr(client, metodo)(caminho)
-    assert r.status_code == 501
