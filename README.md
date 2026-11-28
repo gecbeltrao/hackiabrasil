@@ -48,22 +48,19 @@ npm run typecheck
 npm run lint
 ```
 
-## Rodar o backend
+## Rodar o backend (Docker)
 
-Requisitos: Python 3.11+.
+Requisitos: Docker Desktop (no Windows, com WSL 2). Passo a passo em `docs/CONTEXTO-BACKEND.md`.
 
 ```bash
-cd backend
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-cp .env.example .env   # preencha as chaves
-.venv/bin/uvicorn main:app --reload --port 8000
+cp backend/.env.example backend/.env   # preencha DEVIN_API_KEY e DEVIN_ORG_ID
+docker compose up --build              # API + Postgres com os dados da demo
 ```
 
 Teste: http://localhost:8000/health · documentação: http://localhost:8000/docs
+Banco: `localhost:5432` (usuário, senha e banco `adaptia`). Zerar o banco: `docker compose down -v`.
 
-> No celular, `localhost` é o próprio celular: aponte o app para o IP da sua
-> máquina na rede (ex.: `http://192.168.0.10:8000`) e rode o uvicorn com `--host 0.0.0.0`.
+App usando o backend real: `EXPO_PUBLIC_USE_MOCK=false EXPO_PUBLIC_API_URL=http://<ip-do-pc>:8000 npx expo start`.
 
 ## Onde fica cada coisa no app
 
@@ -81,8 +78,13 @@ Teste: http://localhost:8000/health · documentação: http://localhost:8000/doc
 backend/main.py         app FastAPI
 backend/app/routers/    rotas do CONTRATO.md (/entrar, /questao, /responder, /turma/{id}/painel)
 backend/app/mocks.py    respostas falsas do caso da Ana, até a lógica real ficar pronta
-backend/app/services/   matematica (SymPy), ia (funções da IA), devin (cliente API v3)
+backend/app/routers/resolucao.py   foto da resolução (OCR pelo Devin, em segundo plano)
+backend/app/services/   matematica (SymPy), ia (funções da IA), devin (cliente API v3), ocr (prompt + schema)
+backend/app/db.py       conexão com o Postgres (psycopg); `db = Depends(get_db)`
 backend/app/schemas.py  modelos Pydantic (espelham os tipos de app/src/api.ts)
+backend/db/init/        schema e seed do Postgres (rodam ao criar o volume)
+backend/scripts/        testar_devin.py: OCR com uma foto real, fora do app
+docker-compose.yml      API + Postgres
 ```
 
 Testes: `.venv/bin/pip install -r requirements-dev.txt` e `.venv/bin/pytest` (no Windows, `.venv\Scripts\...`).
