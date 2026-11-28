@@ -69,7 +69,7 @@ async def questao(dados: QuestaoIn, repo: Repo = Depends(get_repo, scope="functi
     """Gera e persiste a questão antes de devolver somente seus campos públicos."""
     habilidade = dados.habilidade_id
     aluno = await run_in_threadpool(_aluno, repo, dados.aluno_id)
-    modelo = await run_in_threadpool(repo.modelo_da_habilidade, habilidade)
+    modelo = await run_in_threadpool(repo.modelo_da_habilidade, habilidade, aluno.get("turma_id"))
     valores = {coef: modelo[coef] for coef in ("a", "b", "c")} if modelo else None
     try:
         gerada = await run_in_threadpool(gerar_para_habilidade, habilidade, valores)
@@ -80,8 +80,11 @@ async def questao(dados: QuestaoIn, repo: Repo = Depends(get_repo, scope="functi
 
     expressao = gerada.expressao or ""
     contexto = (modelo and modelo["contexto_base"]) or gerada.enunciado
-    if habilidade == "funcao_2grau" and not (modelo and modelo["contexto_base"]):
-        contexto = f"Encontre as raízes de {ia.notacao_exibicao(expressao)} = 0."
+    if habilidade == "funcao_2grau":
+        # O contexto da professora ("Altura da bola num chute") ganha sempre a pergunta com a equação.
+        pergunta = f"ncontre as raízes de {ia.notacao_exibicao(expressao)} = 0."
+        base = ((modelo and modelo["contexto_base"]) or "").strip().rstrip(".:")
+        contexto = f"{base}: e{pergunta}" if base else f"E{pergunta}"
 
     historico = _memoria(aluno)
     gostos = _gostos(historico)

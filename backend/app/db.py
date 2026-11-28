@@ -43,6 +43,109 @@ class Repo:
         except psycopg.Error as e:
             raise _indisponivel(e) from e
 
+    def _todos(self, sql: str, params: tuple = ()) -> list[dict]:
+        try:
+            return self.conn.execute(sql, params).fetchall()
+        except psycopg.Error as e:
+            raise _indisponivel(e) from e
+
+    # --- contas da demo (sem senha) ---
+
+    def conta_por_login(self, login: str) -> dict | None:
+        """Professora ou aluno com esse login (sem diferenciar maiúsculas)."""
+        prof = self._um(
+            "select 'professor' as perfil, id::text as id, nome from professores where lower(login) = lower(%s)",
+            (login,),
+        )
+        if prof:
+            return prof
+        return self._um(
+            """
+            select 'aluno' as perfil, a.id::text as id, a.apelido as nome, a.gostos,
+                   a.turma_id::text as turma_id, t.assunto
+              from alunos a left join turmas t on t.id = a.turma_id
+             where lower(a.login) = lower(%s)
+            """,
+            (login,),
+        )
+
+    def professor(self, professor_id: str) -> dict | None:
+        return self._um(
+            "select id::text as id, nome, materia, escola, cidade, uf from professores where id::text = %s",
+            (professor_id,),
+        )
+
+    def turmas_da_professora(self, professor_id: str) -> list[dict]:
+        return self._todos(
+            """
+            select id::text as id, nome, codigo, assunto from turmas
+             where professor_id::text = %s order by codigo
+            """,
+            (professor_id,),
+        )
+
+    def turma(self, turma_id: str) -> dict | None:
+        return self._um(
+            """
+            select t.id::text as id, t.nome, t.codigo, t.assunto, p.nome as professor, p.escola
+              from turmas t left join professores p on p.id = t.professor_id
+             where t.id::text = %s
+            """,
+            (turma_id,),
+        )
+
+    def codigo_em_uso(self, codigo: str) -> bool:
+        return self._um("select 1 as x from turmas where codigo = %s", (codigo,)) is not None
+
+    def criar_turma(self, professor_id: str, nome: str, codigo: str, assunto: str) -> str:
+        return self._um(
+            """
+            insert into turmas (professor_id, nome, codigo, assunto)
+            values (%s::uuid, %s, %s, %s) returning id::text as id
+            """,
+            (professor_id, nome, codigo, assunto),
+        )["id"]
+
+    def alunos_da_turma(self, turma_id: str) -> list[dict]:
+        return self._todos(
+            """
+            select id::text as id, apelido, gostos, memoria from alunos
+             where turma_id::text = %s order by criado_em, id
+            """,
+            (turma_id,),
+        )
+
+    def aluno(self, aluno_id: str) -> dict | None:
+        return self._um(
+            "select id::text as id, apelido, gostos, memoria, turma_id::text as turma_id from alunos where id::text = %s",
+            (aluno_id,),
+        )
+
+    # --- habilidades e modelos ---
+
+    def habilidades(self) -> dict[str, dict]:
+        """{id: {id, titulo, descricao, prerequisitos}} do mapa no banco."""
+        linhas = self._todos("select id, titulo, descricao, prerequisitos from habilidades")
+        return {h["id"]: h for h in linhas}
+
+    def criar_modelo(self, dados: dict) -> str:
+        return self._um(
+            """
+            insert into modelos (habilidade_id, a, b, c, contexto_base, turma_id)
+            values (%s, %s, %s, %s, %s, %s::uuid) returning id::text as id
+            """,
+            (dados["habilidade_id"], dados["a"], dados["b"], dados["c"], dados["contexto_base"] or None, dados["turma_id"]),
+        )["id"]
+
+    def modelos_da_turma(self, turma_id: str) -> list[dict]:
+        return self._todos(
+            """
+            select id::text as id, habilidade_id, contexto_base from modelos
+             where turma_id::text = %s order by criado_em desc
+            """,
+            (turma_id,),
+        )
+
     def turma_por_codigo(self, codigo: str) -> dict | None:
         """{'id', 'assunto'} da turma com esse código (já normalizado), ou None."""
         return self._um("select id::text as id, assunto from turmas where codigo = %s", (codigo,))
@@ -58,14 +161,20 @@ class Repo:
     def aluno_para_atualizar(self, aluno_id: str) -> dict | None:
         # Serializa as respostas do aluno e a leitura da revisão pendente.
         return self._um(
-            "select id::text as id, apelido, gostos, memoria from alunos where id::text = %s for update",
+            "select id::text as id, apelido, gostos, memoria, turma_id::text as turma_id"
+            " from alunos where id::text = %s for update",
             (aluno_id,),
         )
 
-    def modelo_da_habilidade(self, habilidade_id: str) -> dict | None:
+    def modelo_da_habilidade(self, habilidade_id: str, turma_id: str | None = None) -> dict | None:
+        """O modelo mais recente que a professora publicou para a turma; senão, o geral da demo."""
         return self._um(
-            "select a, b, c, contexto_base from modelos where habilidade_id = %s order by criado_em desc, id limit 1",
-            (habilidade_id,),
+            """
+            select a, b, c, contexto_base from modelos
+             where habilidade_id = %s and (turma_id is null or turma_id::text = %s)
+             order by (turma_id is not null) desc, criado_em desc, id limit 1
+            """,
+            (habilidade_id, turma_id),
         )
 
     def ultima_revisao(self, aluno_id: str) -> dict | None:
@@ -124,52 +233,6 @@ class Repo:
         self._um(
             "update alunos set memoria = %s where id = %s returning id",
             (Jsonb(memoria), aluno_id),
-        )
-
-
-    def _varios(self, sql: str, params: tuple) -> list[dict]:
-        try:
-            return self.conn.execute(sql, params).fetchall()
-        except psycopg.Error as e:
-            raise _indisponivel(e) from e
-
-    def mapa_habilidades(self, raiz: str) -> list[dict]:
-        """A habilidade e todos os seus pré-requisitos (tabela habilidades, feita à mão)."""
-        return self._varios(
-            """
-            with recursive mapa(id) as (
-                select id from habilidades where id = %s
-                union
-                select unnest(h.prerequisitos) from habilidades h join mapa m on h.id = m.id
-            )
-            select h.id, h.titulo, h.prerequisitos from habilidades h join mapa m on m.id = h.id order by h.id
-            """,
-            (raiz,),
-        )
-
-    def criar_modelo(self, modelo: dict) -> str:
-        """Mesmo (habilidade, a, b, c) já salvo: atualiza o contexto, volta a ser o mais recente e devolve o mesmo id."""
-        linha = self._um(
-            """
-            insert into modelos (habilidade_id, a, b, c, contexto_base) values (%s, %s, %s, %s, %s)
-            on conflict (habilidade_id, a, b, c) do update set contexto_base = excluded.contexto_base, criado_em = now()
-            returning id::text as id
-            """,
-            (modelo["habilidade_id"], modelo["a"], modelo["b"], modelo["c"], modelo["contexto_base"]),
-        )
-        return linha["id"]
-
-    def detalhe_aluno(self, aluno_id: str) -> dict | None:
-        """{'id', 'apelido', 'turma_id', 'memoria', 'questoes_feitas', 'acertos'} ou None."""
-        return self._um(
-            """
-            select a.id::text as id, a.apelido, a.turma_id::text as turma_id, a.memoria,
-                   count(r.id)::int as questoes_feitas, count(r.id) filter (where r.correta)::int as acertos
-              from alunos a left join respostas r on r.aluno_id = a.id
-             where a.id::text = %s
-             group by a.id
-            """,
-            (aluno_id,),
         )
 
 

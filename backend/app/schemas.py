@@ -115,6 +115,10 @@ class TurmaResumo(BaseModel):
     id: str
     nome: str
     total_alunos: int
+    # Extras (não estão no contrato original): o app mostra código e assunto.
+    codigo: str | None = None
+    assunto: str | None = None
+    assunto_titulo: str | None = None
 
 
 class HabilidadeStatus(BaseModel):
@@ -130,6 +134,13 @@ class Alerta(BaseModel):
     afetados: int
     texto: str
     ajudantes: list[str] = Field(default_factory=list)
+    # Extras: contexto pedagógico da lacuna (conteúdo revisado, sem cálculo).
+    habilidade_base: str | None = None
+    total: int | None = None
+    evidencia: str | None = None
+    raciocinio: str | None = None
+    acao: str | None = None
+    passos: list[str] = Field(default_factory=list)
 
 
 class AlunoResumo(BaseModel):
@@ -137,6 +148,8 @@ class AlunoResumo(BaseModel):
     apelido: str
     taxa_acerto: float = Field(ge=0, le=1)
     status: StatusAluno
+    questoes_feitas: int = 0
+    habilidades: dict[str, StatusAluno] = Field(default_factory=dict)
 
 
 class Painel(BaseModel):
@@ -146,12 +159,116 @@ class Painel(BaseModel):
     alunos: list[AlunoResumo]
 
 
+# --- Contas da demo (sem senha) e professora ------------------------------------
+
+class LoginIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    login: str = Field(min_length=1, max_length=120)
+
+
+class LoginOut(BaseModel):
+    perfil: Literal["aluno", "professor"]
+    id: str
+    nome: str
+    # aluno
+    gostos: list[str] = Field(default_factory=list)
+    turma_id: str | None = None
+    assunto: str | None = None
+
+
+class TurmaDaProfessora(BaseModel):
+    id: str
+    nome: str
+    codigo: str
+    assunto: str
+    assunto_titulo: str
+    total_alunos: int
+    alertas: list[Alerta] = Field(default_factory=list)
+
+
+class Professor(BaseModel):
+    id: str
+    nome: str
+    materia: str
+    escola: str | None = None
+    cidade: str | None = None
+    uf: str | None = None
+    total_alunos: int
+    turmas: list[TurmaDaProfessora]
+
+
+class NovaTurmaIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    professor_id: str
+    nome: str = Field(min_length=1, max_length=60)
+    ano: int = Field(1, ge=1, le=3)
+    assunto: str = "funcao_2grau"
+
+
+class TurmaCriada(BaseModel):
+    id: str
+    nome: str
+    codigo: str
+    assunto: str
+
+
+# --- Detalhe do aluno -------------------------------------------------------------
+
+class HabilidadeDoAluno(BaseModel):
+    id: str
+    titulo: str
+    descricao: str | None = None
+    status: StatusAluno
+
+
+class TurmaDoAluno(BaseModel):
+    id: str
+    nome: str
+    codigo: str
+    assunto: str
+    assunto_titulo: str
+    professor: str | None = None
+    escola: str | None = None
+
+
+class AtividadeDoAluno(BaseModel):
+    id: str
+    titulo: str
+    habilidade_id: str
+
+
+class AlunoDetalhe(BaseModel):
+    id: str
+    apelido: str
+    gostos: list[str]
+    turma: TurmaDoAluno | None
+    assunto: str
+    assunto_titulo: str
+    questoes_feitas: int
+    acertos: int
+    taxa_acerto: float
+    status: StatusAluno
+    habilidades: list[HabilidadeDoAluno]
+    lacunas_abertas: list[Lacuna]
+    atividades: list[AtividadeDoAluno] = Field(default_factory=list)
+
+
 # --- Rotas menores (CONTRATO.md › só se sobrar tempo) -----------------------
 
 class Habilidade(BaseModel):
     id: str
     titulo: str
+    descricao: str | None = None
     prerequisitos: list[str] = Field(default_factory=list)
+
+
+class Assunto(BaseModel):
+    id: str
+    titulo: str
+    descricao: str | None = None
+    prerequisitos: list[Habilidade]
 
 
 class ModeloIn(BaseModel):
@@ -161,22 +278,21 @@ class ModeloIn(BaseModel):
     a: int = Field(ge=-100, le=100)
     b: int = Field(ge=-100, le=100)
     c: int = Field(ge=-100, le=100)
-    contexto_base: str = Field(min_length=1, max_length=500)
+    contexto_base: str = Field("", max_length=500)  # opcional: sem ele, entra o contexto da demo
+    turma_id: str | None = None  # modelo da turma; None = geral
 
 
 class Modelo(ModeloIn):
     id: str
 
 
-class AlunoDetalhe(BaseModel):
-    """GET /aluno/{id}: listas de habilidade_id, a partir da memória do aluno."""
-
+class AlternativaPrevia(BaseModel):
     id: str
-    apelido: str
-    turma_id: str | None
-    dominados: list[str]
-    com_dificuldade: list[str]
-    aprendendo: list[str]
-    lacunas_abertas: list[Lacuna]
-    questoes_feitas: int = Field(ge=0)
-    taxa_acerto: float = Field(ge=0, le=1)
+    texto: str
+    correta: bool
+    lacuna: str | None = None
+
+
+class PreviaModelo(BaseModel):
+    expressao: str
+    alternativas: list[AlternativaPrevia]

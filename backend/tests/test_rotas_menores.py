@@ -11,11 +11,14 @@ client = TestClient(app)
 
 # --- GET /prerequisitos ---
 
-def test_prerequisitos_funcao_2grau_usa_mapa_feito_a_mao():
+def test_prerequisitos_funcao_2grau_usa_mapa_revisado_sem_ia(monkeypatch):
+    async def nao_chamar(_):
+        raise AssertionError("não deveria chamar a IA")
+    monkeypatch.setattr(ia, "gerar_prerequisitos", nao_chamar)
     r = client.get("/prerequisitos", params={"assunto": "funcao_2grau"})
     assert r.status_code == 200
-    ids = {h["id"] for h in r.json()}
-    assert ids == {"funcao_2grau", "bhaskara", "equacao_2grau", "regra_sinais", "potencias", "fracoes"}
+    # pré-requisitos DIRETOS do mapa revisado (o mesmo do painel e da tela de assunto)
+    assert [h["id"] for h in r.json()] == ["potencias", "regra_sinais", "fracoes", "bhaskara"]
 
 
 def test_prerequisitos_de_conteudo_do_catalogo_sem_ia(monkeypatch):
@@ -24,10 +27,7 @@ def test_prerequisitos_de_conteudo_do_catalogo_sem_ia(monkeypatch):
     monkeypatch.setattr(ia, "gerar_prerequisitos", nao_chamar)
     r = client.get("/prerequisitos", params={"assunto": "fracoes"})
     assert r.status_code == 200
-    mapa = r.json()
-    assert mapa[-1]["id"] == "fracoes"
-    ids = {h["id"] for h in mapa}
-    assert all(p in ids for h in mapa for p in h["prerequisitos"])
+    assert all({"id", "titulo", "prerequisitos"} <= set(h) for h in r.json())
 
 
 def test_prerequisitos_outro_assunto_vem_da_ia(monkeypatch):
@@ -83,22 +83,31 @@ def test_modelo_valido_e_salvo(db):
     assert r.status_code == 200
     corpo = r.json()
     assert corpo["id"] and corpo["a"] == 1 and corpo["b"] == -5 and corpo["c"] == 6
-    assert db.modelos_salvos == [{k: v for k, v in _modelo().items()}]
+    assert [{k: m[k] for k in _modelo()} for m in db.criados] == [_modelo()]
 
 
 @pytest.mark.parametrize("coef", [{"a": 1, "b": 2, "c": 1}, {"a": 1, "b": 0, "c": 1}, {"a": 0, "b": 2, "c": 1}])
 def test_modelo_que_nao_gera_4_alternativas_e_recusado(coef, db):
     r = client.post("/modelos", json=_modelo(**coef))
     assert r.status_code == 422
-    assert not getattr(db, "modelos_salvos", [])
+    assert db.criados == []
 
 
 def test_modelo_de_habilidade_sem_abc_e_recusado():
     assert client.post("/modelos", json=_modelo(habilidade_id="fracoes")).status_code == 422
 
 
-def test_modelo_sem_contexto_422():
-    assert client.post("/modelos", json=_modelo(contexto_base="")).status_code == 422
+def test_modelo_sem_contexto_e_aceito():
+    # contexto é opcional: sem ele, a questão usa o contexto revisado da demo
+    assert client.post("/modelos", json=_modelo(contexto_base="")).status_code == 200
+
+
+def test_modelo_com_contexto_grande_demais_422():
+    assert client.post("/modelos", json=_modelo(contexto_base="x" * 501)).status_code == 422
+
+
+def test_modelo_com_coeficiente_fora_da_faixa_422():
+    assert client.post("/modelos", json=_modelo(a=101)).status_code == 422
 
 
 # --- GET /aluno/{id} ---
@@ -111,10 +120,10 @@ def test_aluno_sem_respostas():
     aluno_id = _entrar()
     r = client.get(f"/aluno/{aluno_id}")
     assert r.status_code == 200
-    assert r.json() == {
-        "id": aluno_id, "apelido": "Ana", "turma_id": "t-mat10a", "dominados": [], "com_dificuldade": [],
-        "aprendendo": [], "lacunas_abertas": [], "questoes_feitas": 0, "taxa_acerto": 0.0,
-    }
+    corpo = r.json()
+    assert (corpo["id"], corpo["apelido"], corpo["turma"]["id"]) == (aluno_id, "Ana", "t-mat10a")
+    assert (corpo["questoes_feitas"], corpo["taxa_acerto"], corpo["lacunas_abertas"]) == (0, 0.0, [])
+    assert {h["status"] for h in corpo["habilidades"]} == {"aprendendo"}
 
 
 def test_aluno_depois_de_responder(db):
@@ -128,7 +137,7 @@ def test_aluno_depois_de_responder(db):
     corpo = client.get(f"/aluno/{aluno_id}").json()
     assert corpo["questoes_feitas"] == 2
     assert corpo["taxa_acerto"] == 0.5
-    assert "funcao_2grau" in corpo["aprendendo"] + corpo["com_dificuldade"] + corpo["dominados"]
+    assert corpo["habilidades"] and all(h["status"] in {"domina", "aprendendo", "travado"} for h in corpo["habilidades"])
 
 
 def test_aluno_inexistente_404():

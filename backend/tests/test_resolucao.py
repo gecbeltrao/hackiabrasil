@@ -142,3 +142,12 @@ def test_prompt_tem_gabarito_do_sympy_e_as_lacunas():
 
 def test_schema_exige_campos_da_tela():
     assert set(ocr.SCHEMA["required"]) == {"legivel", "passos", "erro"}
+
+
+def test_responder_aceita_analise_id_da_foto(db):
+    """O app manda analise_id no /responder quando o aluno enviou foto: não pode virar 422."""
+    aluno = client.post("/entrar", json={"codigo_turma": "MAT10A", "apelido": "Ana", "gostos": ["futebol"]}).json()["aluno_id"]
+    q = client.post("/questao", json={"aluno_id": aluno, "habilidade_id": "funcao_2grau"}).json()
+    r = client.post("/responder", json={"aluno_id": aluno, "questao_id": q["questao_id"], "alternativa_id": "A",
+                                        "analise_id": str(uuid.uuid4())})
+    assert r.status_code == 200

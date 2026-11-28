@@ -9,8 +9,19 @@ import pytest
 from app.db import get_repo
 from main import app
 
-# Mesma turma do seed (db/init/02_seed.sql).
-TURMA_DEMO = {"id": "t-mat10a", "codigo": "MAT10A", "assunto": "funcao_2grau"}
+# Mesma turma do seed (db/init/02_seed.sql e 05_seed_demo.sql).
+TURMA_DEMO = {"id": "t-mat10a", "nome": "1º Ano A", "codigo": "MAT10A", "assunto": "funcao_2grau", "professor_id": "p-mariana"}
+PROFESSORA = {
+    "id": "p-mariana", "nome": "Profa. Mariana", "login": "mariana@adaptia.demo", "materia": "Matemática",
+    "escola": "E.E. Padre Alfredo", "cidade": "João Pessoa", "uf": "PB",
+}
+HABILIDADES = {
+    h: {"id": h, "titulo": t, "descricao": None, "prerequisitos": []}
+    for h, t in [
+        ("funcao_2grau", "Função do 2º grau"), ("potencias", "Potências"), ("regra_sinais", "Regra de sinais"),
+        ("fracoes", "Frações"), ("bhaskara", "Fórmula de Bhaskara"), ("equacao_2grau", "Equação do 2º grau"),
+    ]
+}
 
 
 class FakeRepo:
@@ -21,6 +32,8 @@ class FakeRepo:
         self.questoes: dict[str, dict] = {}
         self.respostas: list[dict] = []
         self.memorias: dict[str, dict] = {}
+        self.professores: list[dict] = [dict(PROFESSORA)]
+        self.criados: list[dict] = []  # modelos publicados pela professora
 
     def turma_por_codigo(self, codigo: str) -> dict | None:
         achada = next((t for t in self.turmas if t["codigo"] == codigo), None)
@@ -31,12 +44,71 @@ class FakeRepo:
         self.alunos.append(aluno)
         return aluno["id"]
 
+    # --- contas, turmas e painel ---
+
+    def conta_por_login(self, login: str) -> dict | None:
+        prof = next((p for p in self.professores if p["login"].lower() == login.lower()), None)
+        if prof:
+            return {"perfil": "professor", "id": prof["id"], "nome": prof["nome"]}
+        aluno = next((a for a in self.alunos if (a.get("login") or "").lower() == login.lower()), None)
+        if aluno is None:
+            return None
+        turma = next((t for t in self.turmas if t["id"] == aluno["turma_id"]), None)
+        return {"perfil": "aluno", "id": aluno["id"], "nome": aluno["apelido"], "gostos": aluno["gostos"],
+                "turma_id": aluno["turma_id"], "assunto": turma["assunto"] if turma else None}
+
+    def professor(self, professor_id: str) -> dict | None:
+        p = next((p for p in self.professores if p["id"] == professor_id), None)
+        return {k: v for k, v in p.items() if k != "login"} if p else None
+
+    def turmas_da_professora(self, professor_id: str) -> list[dict]:
+        return [{k: t[k] for k in ("id", "nome", "codigo", "assunto")} for t in self.turmas if t.get("professor_id") == professor_id]
+
+    def turma(self, turma_id: str) -> dict | None:
+        t = next((t for t in self.turmas if t["id"] == turma_id), None)
+        if t is None:
+            return None
+        prof = self.professor(t.get("professor_id") or "")
+        return {**{k: t[k] for k in ("id", "nome", "codigo", "assunto")},
+                "professor": prof["nome"] if prof else None, "escola": prof["escola"] if prof else None}
+
+    def codigo_em_uso(self, codigo: str) -> bool:
+        return any(t["codigo"] == codigo for t in self.turmas)
+
+    def criar_turma(self, professor_id: str, nome: str, codigo: str, assunto: str) -> str:
+        turma = {"id": str(uuid.uuid4()), "nome": nome, "codigo": codigo, "assunto": assunto, "professor_id": professor_id}
+        self.turmas.append(turma)
+        return turma["id"]
+
+    def alunos_da_turma(self, turma_id: str) -> list[dict]:
+        return [{"id": a["id"], "apelido": a["apelido"], "gostos": a["gostos"], "memoria": self.memorias.get(a["id"])}
+                for a in self.alunos if a["turma_id"] == turma_id]
+
+    def aluno(self, aluno_id: str) -> dict | None:
+        a = next((a for a in self.alunos if a["id"] == aluno_id), None)
+        return deepcopy({**a, "memoria": self.memorias.get(aluno_id)}) if a else None
+
+    def habilidades(self) -> dict[str, dict]:
+        return deepcopy(HABILIDADES)
+
+    def criar_modelo(self, dados: dict) -> str:
+        modelo = {**dados, "id": str(uuid.uuid4())}
+        self.criados.append(modelo)
+        return modelo["id"]
+
+    def modelos_da_turma(self, turma_id: str) -> list[dict]:
+        return [{k: m[k] for k in ("id", "habilidade_id", "contexto_base")} for m in reversed(self.criados) if m["turma_id"] == turma_id]
+
 
     def aluno_para_atualizar(self, aluno_id: str) -> dict | None:
         aluno = next((a for a in self.alunos if a["id"] == aluno_id), None)
         return deepcopy({**aluno, "memoria": self.memorias.get(aluno_id)}) if aluno else None
 
-    def modelo_da_habilidade(self, habilidade_id: str) -> dict | None:
+    def modelo_da_habilidade(self, habilidade_id: str, turma_id: str | None = None) -> dict | None:
+        publicado = next((m for m in reversed(self.criados)
+                          if m["habilidade_id"] == habilidade_id and turma_id and m["turma_id"] == turma_id), None)
+        if publicado:
+            return {k: publicado[k] for k in ("a", "b", "c", "contexto_base")}
         return deepcopy(self.modelos.get(habilidade_id))
 
     def ultima_revisao(self, aluno_id: str) -> dict | None:
@@ -64,46 +136,23 @@ class FakeRepo:
         self.memorias[aluno_id] = deepcopy(memoria)
 
 
-    # --- rotas menores (#15) ---
-    habilidades = [
-        {"id": "funcao_2grau", "titulo": "Função do 2º grau", "prerequisitos": ["potencias", "regra_sinais", "equacao_2grau", "bhaskara"]},
-        {"id": "bhaskara", "titulo": "Fórmula de Bhaskara", "prerequisitos": ["regra_sinais", "potencias", "fracoes"]},
-        {"id": "equacao_2grau", "titulo": "Equação do 2º grau", "prerequisitos": ["potencias", "regra_sinais"]},
-        {"id": "regra_sinais", "titulo": "Regra de sinais", "prerequisitos": []},
-        {"id": "potencias", "titulo": "Potências", "prerequisitos": ["regra_sinais"]},
-        {"id": "fracoes", "titulo": "Frações", "prerequisitos": []},
-    ]
-
-    def mapa_habilidades(self, raiz: str) -> list[dict]:
-        por_id = {h["id"]: h for h in self.habilidades}
-        vistos, pilha = set(), [raiz]
-        while pilha:
-            atual = pilha.pop()
-            if atual in por_id and atual not in vistos:
-                vistos.add(atual)
-                pilha.extend(por_id[atual]["prerequisitos"])
-        return deepcopy(sorted((por_id[i] for i in vistos), key=lambda h: h["id"]))
-
-    def criar_modelo(self, modelo: dict) -> str:
-        self.modelos_salvos = getattr(self, "modelos_salvos", [])
-        self.modelos_salvos.append(deepcopy(modelo))
-        return str(uuid.uuid4())
-
-    def detalhe_aluno(self, aluno_id: str) -> dict | None:
-        aluno = next((a for a in self.alunos if a["id"] == aluno_id), None)
-        if aluno is None:
-            return None
-        respostas = [r for r in self.respostas if r["aluno_id"] == aluno_id]
-        return {
-            "id": aluno["id"], "apelido": aluno["apelido"], "turma_id": aluno["turma_id"],
-            "memoria": deepcopy(self.memorias.get(aluno_id)),
-            "questoes_feitas": len(respostas), "acertos": sum(r["correta"] for r in respostas),
-        }
-
-
 @pytest.fixture(autouse=True)
 def db():
     fake = FakeRepo()
     app.dependency_overrides[get_repo] = lambda: fake
     yield fake
     app.dependency_overrides.pop(get_repo, None)
+
+
+@pytest.fixture
+def turma_mat10a(db):
+    """Os 38 alunos da MAT10A com a mesma memória do seed (scripts/gerar_seed_demo.py)."""
+    from scripts.gerar_seed_demo import APELIDOS_MAT10A, LOGIN_ANA, _memoria_mat10a
+
+    for i, apelido in enumerate(APELIDOS_MAT10A):
+        gostos = ["futebol", "musica"] if i == 0 else ["games"]
+        aluno_id = db.criar_aluno(apelido, gostos, TURMA_DEMO["id"])
+        db.memorias[aluno_id] = _memoria_mat10a(i, apelido, gostos)
+        if i == 0:
+            db.alunos[-1]["login"] = LOGIN_ANA
+    return TURMA_DEMO["id"]

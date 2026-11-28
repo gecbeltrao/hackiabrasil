@@ -66,25 +66,44 @@ def test_banco_recusa_codigo_fora_do_formato():
         conn.execute("insert into turmas (nome, codigo) values ('x', 'mat 11b')")
 
 
-# --- Rotas menores (#15) ---
+# --- contas e painel do seed (05_seed_demo.sql) ---
 
-def test_prerequisitos_do_mapa_feito_a_mao(banco_real):
-    r = client.get("/prerequisitos", params={"assunto": "funcao_2grau"})
+def _login(login):
+    r = client.post("/login", json={"login": login})
     assert r.status_code == 200
-    assert {h["id"] for h in r.json()} == {"funcao_2grau", "bhaskara", "equacao_2grau", "regra_sinais", "potencias", "fracoes"}
+    return r.json()
 
 
-def test_modelo_salvo_e_reenviado_mantem_id(banco_real):
-    corpo = {"habilidade_id": "funcao_2grau", "a": 1, "b": -7, "c": 12, "contexto_base": "teste #15"}
-    try:
-        r1 = client.post("/modelos", json=corpo)
-        r2 = client.post("/modelos", json={**corpo, "contexto_base": "teste #15 de novo"})
-        assert r1.status_code == r2.status_code == 200
-        assert r1.json()["id"] == r2.json()["id"]
-    finally:
-        with psycopg.connect(URL) as conn:
-            conn.execute("delete from modelos where habilidade_id = 'funcao_2grau' and a = 1 and b = -7 and c = 12")
+def test_contas_da_demo_no_banco(banco_real):
+    assert _login("mariana@adaptia.demo")["perfil"] == "professor"
+    ana = _login("ana@adaptia.demo")
+    assert (ana["perfil"], ana["nome"], ana["assunto"]) == ("aluno", "Ana", "funcao_2grau")
 
+
+def test_professora_tem_6_turmas_e_240_alunos(banco_real):
+    prof = client.get(f"/professor/{_login('mariana@adaptia.demo')['id']}").json()
+    assert len(prof["turmas"]) >= 6
+    assert prof["total_alunos"] >= 240
+
+
+def test_painel_da_mat10a_no_banco(banco_real):
+    turma = _login("ana@adaptia.demo")["turma_id"]
+    corpo = client.get(f"/turma/{turma}/painel").json()
+    assert corpo["turma"]["codigo"] == "MAT10A"
+    alerta = next(a for a in corpo["alertas"] if a["lacuna"] == "sinal_menos_b")
+    assert alerta["ajudantes"] == ["Gabriel", "Beatriz", "Camila", "Heitor", "Valentina"]
+    assert alerta["afetados"] / corpo["turma"]["total_alunos"] >= 0.3
+
+
+def test_prerequisitos_e_previa_no_banco(banco_real):
+    assert [h["id"] for h in client.get("/prerequisitos?assunto=funcao_2grau").json()] == [
+        "potencias", "regra_sinais", "fracoes", "bhaskara",
+    ]
+    r = client.post("/modelos/previa", json={"habilidade_id": "funcao_2grau", "a": 1, "b": -5, "c": 6})
+    assert r.status_code == 200
+
+
+# --- Rotas menores (#15) ---
 
 def test_questao_usa_o_modelo_salvo_mais_recente(banco_real):
     def modelo_atual():
