@@ -14,7 +14,8 @@ import {
   TelaSuperada,
   TelaTurma,
 } from './src/telas';
-import { Carregando } from './src/ui';
+import { temaDe } from './src/temas';
+import { BotaoPrimario, Carregando, Corpo, Tela, Titulo } from './src/ui';
 import { salvarSessao } from './src/sessao';
 import { TelaAssunto, TelaModo, TelaPartida } from './src/telas-aluno';
 
@@ -36,15 +37,6 @@ type Etapa =
   | 'superada'
   | 'retorno';
 
-const TEMAS: Record<string, string> = {
-  futebol: 'Futebol',
-  musica: 'Música',
-  games: 'Videogames',
-  skate: 'Skate',
-  cinema: 'Cinema',
-  tecnologia: 'Tecnologia',
-  arte: 'Arte',
-};
 
 export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
   const [fontes] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Kalam_400Regular, Kalam_700Bold });
@@ -62,7 +54,7 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
   const [resultado, setResultado] = useState<{ alternativa: string; res: ResponderRes } | undefined>();
   const [chave, setChave] = useState(0); // força a questão a "zerar" ao voltar para ela
 
-  const tema = TEMAS[gostos[0]] ?? 'Futebol';
+  const tema = temaDe(gostos[0]);
 
   async function tentar(f: () => Promise<void>) {
     setCarregando(true);
@@ -70,6 +62,7 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
     try {
       await f();
     } catch (e) {
+      console.warn(e);
       setErro(String(e));
     } finally {
       setCarregando(false);
@@ -140,7 +133,13 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
   };
 
   if (!fontes) return <Carregando texto="Carregando…" />;
-  if (erro) return <Carregando texto={`Algo deu errado: ${erro}`} />;
+  if (erro)
+    return (
+      <Tela rodape={<BotaoPrimario onPress={() => setErro(null)}>Tentar de novo</BotaoPrimario>}>
+        <Titulo>Ops, algo deu errado</Titulo>
+        <Corpo>Não conseguimos falar com o servidor agora. Confira a internet e tente de novo.</Corpo>
+      </Tela>
+    );
 
   const tela = (() => {
     switch (etapa) {
@@ -172,7 +171,7 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
       case 'turma':
         return <TelaTurma onVoltar={() => setEtapa('modo')} onEntrar={entrar} carregando={carregando} />;
       case 'partida':
-        return <TelaPartida tema={tema} onComecar={() => setEtapa('questao')} />;
+        return <TelaPartida tema={tema.nome} onComecar={() => setEtapa('questao')} />;
       case 'questao':
         return (
           <TelaQuestao
@@ -223,6 +222,7 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
             res={resultado!.res}
             alternativa={resultado!.alternativa}
             apelido={apelido}
+            tema={tema}
             onFechar={() => {
               if (onConcluir) return onConcluir();
               setApelido('');
