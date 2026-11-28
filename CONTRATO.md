@@ -4,7 +4,6 @@ Combinado entre **telas do aluno**, **painel da professora**, **backend + IA** e
 Baseado no escopo da demo: **Matemática, função do 2º grau**, fluxo da Ana.
 Tudo em JSON, IDs são strings, backend em `http://localhost:8000`.
 
-> **[DECIDIR]** = suposição minha; o time confirma ou troca.
 
 ---
 
@@ -79,12 +78,12 @@ O gabarito **não** vai para o app.
 
 `desenho`: chave do desenho rough.js no app.
 
-**Os 3 erros [DECIDIR]**, sugestão para a frente de conteúdo:
+**Os 3 erros** (decididos):
 | chave | erro | habilidade_base |
 |---|---|---|
 | `sinal_menos_b` | usa −b com o sinal trocado | `regra_sinais` |
 | `delta_sinal` | erra o sinal de −4ac ou de b² no Δ | `potencias` / `regra_sinais` |
-| `divide_so_raiz` | divide só a raiz por 2a, e não −b ± √Δ inteiro | `fracoes` **[DECIDIR]** |
+| `divide_so_raiz` | divide só a raiz por 2a, e não −b ± √Δ inteiro | `fracoes` |
 
 ### 4. `GET /turma/{turma_id}/painel` — **Painel da professora** (web)
 ```json
@@ -104,7 +103,7 @@ O gabarito **não** vai para o app.
   "alunos": [ { "id": "a1", "apelido": "Ana", "taxa_acerto": 0.4, "status": "travado" } ]
 }
 ```
-O alerta aparece quando a mesma lacuna atinge **≥ 30% da turma** **[DECIDIR]**. A contagem é feita pelo código, e o Devin só escreve o `texto`.
+O alerta aparece quando a mesma lacuna atinge **≥ 30% da turma**. A contagem é feita pelo código, e o Devin só escreve o `texto`.
 
 ---
 
