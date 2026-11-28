@@ -1,14 +1,39 @@
 """Modelos Pydantic: o contrato com o app (CONTRATO.md).
 Espelhado nos tipos de app/src/api.ts — mantenha os dois em sincronia."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, JsonValue, model_validator
 
-# Os 3 erros conhecidos (CONTRATO.md › Rota 3). Cada alternativa errada é um deles.
-Lacuna = Literal["sinal_menos_b", "delta_sinal", "divide_so_raiz"]
+from .services.questoes.catalogo import CATALOGO, CONTEUDOS
 
+_LACUNAS_DO_CATALOGO = frozenset(erro.lacuna for modelo in CATALOGO.values() for erro in modelo.erros)
+
+
+def _lacuna_catalogada(valor: str) -> str:
+    if valor not in _LACUNAS_DO_CATALOGO:
+        raise ValueError(f"lacuna desconhecida: {valor!r}")
+    return valor
+
+
+def _habilidade_catalogada(valor: str) -> str:
+    if valor not in CONTEUDOS:
+        raise ValueError(f"habilidade base desconhecida: {valor!r}")
+    return valor
+
+
+def _ausente(valor: object) -> bool:
+    return valor is None
+
+
+Lacuna = Annotated[str, AfterValidator(_lacuna_catalogada)]
+HabilidadeBase = Annotated[str, AfterValidator(_habilidade_catalogada)]
+Materia = Literal["matematica", "portugues"]
 StatusAluno = Literal["domina", "aprendendo", "travado"]
+
+# Catálogo da tela Interesses do app (INTERESSES em app/src/telas.tsx).
+Gosto = Literal["futebol", "musica", "games", "skate", "cinema", "tecnologia", "arte"]
+MAX_GOSTOS = 3
 
 
 # --- 1. POST /entrar ---------------------------------------------------------
@@ -18,7 +43,7 @@ class EntrarIn(BaseModel):
 
     codigo_turma: str = Field("", description="Vazio = modo livre (sem turma).")
     apelido: str = Field(min_length=1, max_length=40)
-    gostos: list[str] = Field(default_factory=list)
+    gostos: list[Gosto] = Field(default_factory=list, max_length=MAX_GOSTOS)
 
 
 class EntrarOut(BaseModel):
@@ -45,8 +70,10 @@ class QuestaoOut(BaseModel):
     questao_id: str
     habilidade_id: str
     enunciado: str
-    expressao: str
+    expressao: str | None = Field(None, description="Texto de exibição da expressão.", exclude_if=_ausente)
     alternativas: list[Alternativa]
+    materia: Materia | None = Field(None, exclude_if=_ausente)
+    titulo: str | None = Field(None, exclude_if=_ausente)
 
 
 # --- 3. POST /responder ------------------------------------------------------
@@ -58,11 +85,32 @@ class ResponderIn(BaseModel):
     resolucao: str | None = None
 
 
+class PerguntaPasso(BaseModel):
+    texto: str
+    alternativas: list[Alternativa]
+    correta: str  # id da alternativa correta da pergunta interativa
+
+    @model_validator(mode="after")
+    def _correta_existe(self) -> "PerguntaPasso":
+        if self.correta not in {alternativa.id for alternativa in self.alternativas}:
+            raise ValueError("correta precisa indicar uma das alternativas da pergunta")
+        return self
+
+
+class Passo(BaseModel):
+    fala: str
+    cena: str
+    parametros: dict[str, JsonValue]
+    pergunta: PerguntaPasso | None = None
+
+
 class Explicacao(BaseModel):
     diagnostico: str
     teoria: str
     formula: str
     exemplo: str
+    calculo: str | None = None
+    passos: list[Passo] | None = None
 
 
 class Proximo(BaseModel):
@@ -96,9 +144,10 @@ class ResponderOut(BaseModel):
 
     correta: bool
     lacuna: Lacuna | None = None
-    habilidade_base: str | None = None
+    habilidade_base: HabilidadeBase | None = None
     explicacao: Explicacao | None = None
     desenho: str | None = Field(None, description="Chave do desenho rough.js no app.")
+    resolucao: list[str] | None = None
     proximo: Proximo
 
 
@@ -108,6 +157,7 @@ class TurmaResumo(BaseModel):
     id: str
     nome: str
     total_alunos: int
+    materia: Materia | None = Field(None, exclude_if=_ausente)
 
 
 class HabilidadeStatus(BaseModel):
@@ -153,6 +203,7 @@ class ModeloIn(BaseModel):
     b: int
     c: int
     contexto_base: str
+    materia: Materia | None = Field(None, exclude_if=_ausente)
 
 
 class Modelo(ModeloIn):

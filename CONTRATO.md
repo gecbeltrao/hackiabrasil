@@ -34,7 +34,7 @@ Tudo em JSON, IDs são strings, backend em `http://localhost:8000`.
   "questao_id": "q1",
   "habilidade_id": "funcao_2grau",
   "enunciado": "A altura da bola num chute segue x² − 5x + 6 = 0... em que instantes ela está no chão?",
-  "expressao": "x**2 - 5*x + 6",
+  "expressao": "x² − 5x + 6 = 0",
   "alternativas": [
     { "id": "A", "texto": "x = 2 e x = 3" },
     { "id": "B", "texto": "x = −2 e x = −3" },
@@ -82,9 +82,9 @@ O gabarito **não** vai para o app.
 - `voltar`: depois de acertar a base, o app reabre a questão original.
 - `avancar`: acertou a questão original; segue para a próxima.
 
-`desenho`: chave do desenho rough.js no app.
+`desenho` é a chave opcional de um desenho rough.js no app e tem uso independente de `lacuna`.
 
-**Os 3 erros** (decididos):
+**Os 3 erros da demo**
 | chave | erro | habilidade_base |
 |---|---|---|
 | `sinal_menos_b` | usa −b com o sinal trocado | `regra_sinais` |
@@ -117,6 +117,30 @@ O alerta aparece quando a mesma lacuna atinge **≥ 30% da turma**. A contagem �
 - `GET /prerequisitos?assunto=...`: **modo livre**. Para `funcao_2grau`, devolve o mapa feito à mão; para outros assuntos, a IA gera na hora.
 - `POST /modelos`: tela simples da professora para anexar um modelo de questão (`habilidade_id`, `a`, `b`, `c`, `contexto_base`).
 - `GET /aluno/{id}`: detalhe do aluno no painel. Dá para começar só com os dados de `/painel`.
+
+---
+
+## Extensões
+
+Todos os campos abaixo são **opcionais**. As respostas podem omiti-los quando
+não houver valor.
+
+| Onde | Campo | Formato e uso |
+|---|---|---|
+| Objeto `turma` do painel, modelo de questão e resposta de `/questao` | `materia` | `matematica` ou `portugues`. A professora define a matéria da turma. |
+| Resposta de `/questao` | `titulo` | Texto curto para a tela da questão. |
+| Resposta de `/questao` | `expressao` | Texto de exibição, como `x² − 5x + 6 = 0`. Omitida quando o motor não produz uma expressão. |
+| Entrada de `/entrar` | `gostos` | Até três IDs de `futebol`, `musica`, `games`, `skate`, `cinema`, `tecnologia` e `arte`. O padrão é `[]`. Refinamentos de perfil têm campo próprio (#25). |
+| Resposta de `/responder` | `lacuna`, `habilidade_base` | Strings validadas pelo catálogo do motor. A lacuna identifica o erro de uma alternativa e a habilidade base identifica o conteúdo a revisar. A lacuna também pode aparecer em alertas do painel. |
+| Resposta de `/responder` | `explicacao.calculo` | Texto que mostra o cálculo feito pelo aluno. |
+| Resposta de `/responder` | `resolucao` | Lista de linhas de texto com a resolução correta. Na entrada da mesma rota, `resolucao` é o texto opcional do aluno. |
+| Resposta de `/responder` | `explicacao.passos` | Lista de passos interativos da explicação. |
+
+Cada passo tem `fala` e `cena` como strings, `parametros` como objeto JSON e
+`pergunta` opcional. A pergunta tem `texto`, `alternativas` no formato
+`[{ id, texto }]` e `correta` com o ID da alternativa certa. Esse gabarito
+pertence à pergunta interativa da explicação. A IA escolhe a cena e escreve a
+fala. Os números vêm do motor ou do modelo cadastrado pela professora.
 
 ---
 

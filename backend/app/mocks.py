@@ -68,7 +68,7 @@ _QUESTOES: dict[str, QuestaoOut] = {
         habilidade_id=ASSUNTO,
         enunciado="Num chute, a altura da bola segue x² − 5x + 6 = 0. "
         "Em que instantes x ela está no chão?",
-        expressao="x**2 - 5*x + 6",
+        expressao="x² − 5x + 6 = 0",
         alternativas=[
             Alternativa(id="A", texto="x = 2 e x = 3"),
             Alternativa(id="B", texto="x = −2 e x = −3"),
@@ -81,7 +81,7 @@ _QUESTOES: dict[str, QuestaoOut] = {
         habilidade_id="regra_sinais",
         enunciado="O saldo de gols do time era −3 e a liga retirou essa punição. "
         "Quanto vale −(−3)?",
-        expressao="-(-3)",
+        expressao="−(−3)",
         alternativas=[
             Alternativa(id="A", texto="3"),
             Alternativa(id="B", texto="−3"),
@@ -93,7 +93,7 @@ _QUESTOES: dict[str, QuestaoOut] = {
         questao_id="qb3",
         habilidade_id="potencias",
         enunciado="No Δ de Bhaskara aparece b², com b = −5. Quanto vale (−5)²?",
-        expressao="(-5)**2",
+        expressao="(−5)²",
         alternativas=[
             Alternativa(id="A", texto="25"),
             Alternativa(id="B", texto="−25"),
