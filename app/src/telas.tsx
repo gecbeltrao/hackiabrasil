@@ -1,8 +1,8 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Pressable, Text, View } from 'react-native';
 import { exibirExpressao, Questao, ResponderRes } from './api';
-import { Parabola, RetaInversao } from './desenhos';
+import { montarRoteiro, Parabola, QuadroErro, RetaInversao, Roteiro } from './desenhos';
 import { FotoResolucao } from './foto';
 import { Tema, TEMAS } from './temas';
 import { cor, fonte } from './theme';
@@ -49,7 +49,7 @@ export function TelaIdentificacao({
       <Etiqueta tom="cinza">● Personalização</Etiqueta>
       <Titulo>Quem é você?</Titulo>
       <Subtitulo>Como você quer ser chamado nas atividades?</Subtitulo>
-      <Campo rotulo="Seu nome ou apelido" icone="badge" placeholder="Ex.: Ana" value={apelido} onChangeText={setApelido} autoFocus />
+      <Campo rotulo="Seu nome ou apelido" icone="badge" placeholder="Ex.: Ana" value={apelido} onChangeText={setApelido} maxLength={40} autoFocus />
       <Campo
         rotulo="E-mail (opcional, para entrar de novo depois)"
         icone="mail-outline"
@@ -139,10 +139,14 @@ export function TelaTurma({
   onVoltar,
   onEntrar,
   carregando,
+  erro,
+  onEditar,
 }: {
   onVoltar: () => void;
   onEntrar: (codigo: string) => void;
   carregando: boolean;
+  erro?: string | null;
+  onEditar?: () => void;
 }) {
   const [codigo, setCodigo] = useState('');
   return (
@@ -169,8 +173,12 @@ export function TelaTurma({
           placeholder="MAT10A"
           autoCapitalize="characters"
           value={codigo}
-          onChangeText={(t) => setCodigo(t.toUpperCase())}
+          onChangeText={(t) => {
+            setCodigo(t.toUpperCase());
+            onEditar?.();
+          }}
         />
+        {erro ? <Corpo style={{ color: cor.erro, fontSize: 15 }}>{erro}</Corpo> : null}
       </Cartao>
       <Cartao tom="suave">
         <View style={{ flexDirection: 'row', gap: 16 }}>
@@ -377,7 +385,7 @@ function Cabeca({ icone, n, titulo }: { icone: Icone; n: number; titulo: string 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
       <Bolha icone={icone} tamanho={48} />
-      <View>
+      <View style={{ flex: 1 }}>
         <Rotulo>Card {n}</Rotulo>
         <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 19, color: cor.texto }}>{titulo}</Text>
       </View>
@@ -387,18 +395,22 @@ function Cabeca({ icone, n, titulo }: { icone: Icone; n: number; titulo: string 
 
 export function TelaExplicacao({
   res,
+  expressao,
   tema,
   onVoltar,
   onPraticar,
   carregando,
 }: {
   res: ResponderRes;
+  expressao?: string; // expressão da questão errada, para saber se o quadro vale
   tema: Tema;
   onVoltar: () => void;
   onPraticar: () => void;
   carregando: boolean;
 }) {
   const e = res.explicacao!;
+  // Quadro calculado da equação; sem lacuna ou equação reconhecida, fica a fórmula em texto.
+  const roteiro = res.lacuna ? montarRoteiro(res.lacuna, expressao) : null;
   return (
     <Tela
       rodape={
@@ -416,17 +428,73 @@ export function TelaExplicacao({
         </Text>
         <Corpo style={{ textAlign: 'center' }}>{e.teoria}</Corpo>
       </Cartao>
-      <Cartao tom="suave">
-        <Cabeca icone="swap-horiz" n={2} titulo="Substituindo o valor real" />
-        <Text style={{ fontFamily: fonte.titulo, fontSize: 22, textAlign: 'center', color: cor.texto }}>
-          {e.formula}
-        </Text>
-      </Cartao>
+      {roteiro || e.formula ? (
+        <Cartao tom="suave">
+          <Cabeca icone="swap-horiz" n={2} titulo="Substituindo o valor real" />
+          {roteiro ? (
+            <QuadroAnimado key={res.lacuna} roteiro={roteiro} />
+          ) : (
+            <Text style={{ fontFamily: fonte.titulo, fontSize: 22, textAlign: 'center', color: cor.texto }}>
+              {e.formula}
+            </Text>
+          )}
+        </Cartao>
+      ) : null}
       <Cartao tom="cinza">
         <Cabeca icone={tema.icone} n={3} titulo={`Em ${tema.nome.toLowerCase()}`} />
         <Corpo>{e.exemplo}</Corpo>
       </Cartao>
     </Tela>
+  );
+}
+
+// Quadro que se desenha sozinho, uma etapa a cada ~1 s; "ver de novo" recomeça.
+const ETAPAS_QUADRO = 4;
+function QuadroAnimado({ roteiro }: { roteiro: Roteiro }) {
+  const [etapa, setEtapa] = useState(0);
+  const [largura, setLargura] = useState(0);
+  // Quem pediu menos movimento vê o quadro já pronto.
+  useEffect(() => {
+    let ativo = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduzir) => ativo && reduzir && setEtapa(ETAPAS_QUADRO))
+      .catch(() => {});
+    return () => {
+      ativo = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (etapa >= ETAPAS_QUADRO) return;
+    const t = setTimeout(() => setEtapa((e) => e + 1), etapa === 0 ? 400 : 1100);
+    return () => clearTimeout(t);
+  }, [etapa]);
+  return (
+    <View
+      style={{ width: '100%', alignItems: 'center', gap: 4 }}
+      onLayout={(e) => setLargura(Math.min(300, e.nativeEvent.layout.width))}
+    >
+      <View accessible accessibilityRole="image" accessibilityLabel={roteiro.resumo}>
+        <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {largura > 0 ? (
+            <QuadroErro roteiro={roteiro} etapa={etapa} largura={largura} />
+          ) : (
+            <View style={{ width: 300, maxWidth: '100%', aspectRatio: 360 / 250 }} />
+          )}
+        </View>
+      </View>
+      {etapa >= ETAPAS_QUADRO ? (
+        <Pressable
+          onPress={() => setEtapa(0)}
+          accessibilityRole="button"
+          accessibilityLabel="Ver a explicação animada de novo"
+          hitSlop={8}
+        >
+          <Text style={{ fontFamily: fonte.textoForte, fontSize: 13, color: cor.primaria }}>↻ ver de novo</Text>
+        </Pressable>
+      ) : (
+        <View style={{ height: 18 }} />
+      )}
+    </View>
   );
 }
 

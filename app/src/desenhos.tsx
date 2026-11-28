@@ -1,6 +1,7 @@
 // Desenhos "à mão" com rough.js (só o gerador, sem DOM) + react-native-svg.
 import rough from 'roughjs';
 import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
+import type { Lacuna } from './api';
 import { cor } from './theme';
 
 export const gerador = rough.generator();
@@ -98,6 +99,239 @@ export function RetaInversao({ n = 8, largura = 360 }: { n?: number; largura?: n
       <SvgText fontFamily="Inter_500Medium" x={290} y={y + 26} fontSize={14} fill={cor.tinta} textAnchor="middle" fontWeight="bold">
         +{n}
       </SvgText>
+    </Svg>
+  );
+}
+
+// Quadro da explicação: aparece em etapas, como alguém explicando no quadro.
+// 1) o que vale e o que o aluno escreveu · 2) risca o errado · 3) seta até o certo
+// 4) a conta certa grifada. O roteiro é calculado da equação; a IA não desenha nada.
+
+export interface Roteiro {
+  topo: string; // linha de cima: o que se sabe
+  rotulo: string; // começo da linha do meio
+  rotuloX: number; // onde o rótulo termina
+  errado: string; // o que o aluno escreveu
+  seta: string; // rótulo da seta
+  regra: string; // regra em letra menor
+  final: string; // a conta certa, grifada
+  certo?: string; // valor certo à direita (sinal e Δ)
+  fracao?: { cima: string; baixo: string }; // fração à direita (divisão)
+  resumo: string; // o quadro em texto, para leitor de tela
+}
+
+// ---- números com o sinal de menos tipográfico ----
+const num = (n: number) => {
+  const t = Number.isInteger(n) ? String(Math.abs(n)) : String(Math.abs(Math.round(n * 100) / 100)).replace('.', ',');
+  return n < 0 ? `−${t}` : t;
+};
+// Raiz p/q: inteiro, decimal exato com até 2 casas (0,5) ou fração irredutível (10/3, −1/250).
+const mdc = (x: number, y: number): number => (y ? mdc(y, x % y) : Math.abs(x));
+const raizTexto = (p: number, q: number) => {
+  const g = mdc(p, q) || 1;
+  const [n, d] = q / g < 0 ? [-p / g, -q / g] : [p / g, q / g];
+  if (d === 1) return num(n);
+  if (Number.isInteger((n / d) * 100) && Math.abs(n / d) >= 0.01) return num(n / d);
+  return `${num(n)}/${d}`;
+};
+const comSinal = (n: number) => (n < 0 ? num(n) : `+${num(n)}`);
+const entreParenteses = (n: number) => (n < 0 ? `(${num(n)})` : num(n));
+
+interface Equacao {
+  a: number;
+  b: number;
+  c: number;
+  v: string; // a incógnita (x, t…)
+}
+
+/** Lê a·v² + b·v + c da notação do SymPy (x**2 - 5*x + 6). Devolve null se não for isso. */
+export function lerEquacao(expressao?: string): Equacao | null {
+  if (!expressao) return null;
+  const e = expressao.replace(/\s/g, '').replace(/−/g, '-').replace(/=0$/, '');
+  const v = e.match(/[a-z]/)?.[0];
+  if (!v || /[a-z]/.test(e.split(v).join(''))) return null; // só uma incógnita
+  const coef = (s: string) => {
+    const d = s.replace('*', '');
+    return d === '' || d === '+' ? 1 : d === '-' ? -1 : Number(d);
+  };
+  let a = 0;
+  let b = 0;
+  let c = 0;
+  const termos = e.match(/[+-]?[^+-]+/g) ?? [];
+  if (termos.join('') !== e) return null; // sinal solto ou repetido ("x**2 +", "x**2+-5*x")
+  for (const termo of termos) {
+    // coeficiente: "", "+", "-", "3" ou "3*", nunca "*" sem dígito
+    const quad = termo.match(new RegExp(`^([+-]?(?:\\d+\\*?)?)${v}\\*\\*2$`));
+    const lin = termo.match(new RegExp(`^([+-]?(?:\\d+\\*?)?)${v}$`));
+    if (quad) a += coef(quad[1]);
+    else if (lin) b += coef(lin[1]);
+    else if (/^[+-]?\d+$/.test(termo)) c += Number(termo);
+    else return null;
+  }
+  if (!a || ![a, b, c].every(Number.isInteger)) return null;
+  return { a, b, c, v };
+}
+
+/** Monta o roteiro do erro para a equação. null quando o erro não cabe nela (ex.: b = 0). */
+export function montarRoteiro(lacuna: Lacuna, expressao?: string): Roteiro | null {
+  const eq = lerEquacao(expressao);
+  if (!eq) return null;
+  const { a, b, c, v } = eq;
+  const delta = b * b - 4 * a * c;
+  if (delta < 0) return null;
+  const raiz = Math.sqrt(delta);
+  const exata = Number.isInteger(raiz);
+  const rq = exata ? num(raiz) : `√${delta}`;
+  const den = 2 * a;
+  const cima = `${num(-b)} ± ${rq}`;
+  let raizes = '';
+  if (exata) {
+    const r1 = raizTexto(-b + raiz, den);
+    const r2 = raizTexto(-b - raiz, den);
+    raizes = raiz === 0 ? r1 : `${r1} ou ${r2}`;
+  }
+  const d = entreParenteses(den); // a < 0 → "/(−2)"
+  const solucao = `(${cima}) / ${d}`;
+  const final = `${v} = ${solucao}${raizes ? ` → ${raizes}` : ''}`;
+  const finalFala = `${v} = ${solucao}${raizes ? `, que dá ${raizes}` : ''}`;
+
+  if (lacuna === 'sinal_menos_b') {
+    if (b === 0) return null;
+    return {
+      topo: `b = ${num(b)}`,
+      rotulo: '−b =',
+      rotuloX: 176,
+      errado: num(b),
+      seta: 'oposto',
+      certo: comSinal(-b),
+      regra: `−(${comSinal(b)}) = ${comSinal(-b)}`,
+      final,
+      resumo: `Você escreveu −b = ${num(b)}, mas o oposto de ${num(b)} é ${comSinal(-b)}. Conta certa: ${finalFala}.`,
+    };
+  }
+  if (lacuna === 'delta_sinal') {
+    if (c === 0) return null;
+    const m = -4 * a * c;
+    const regra = `−4·${entreParenteses(a)}·${entreParenteses(c)} = ${comSinal(m)}`;
+    return {
+      topo: 'Δ = b² − 4·a·c',
+      rotulo: '−4ac =',
+      rotuloX: 150,
+      errado: comSinal(-m),
+      seta: a * c > 0 ? '− com + dá −' : '− com − dá +',
+      certo: comSinal(m),
+      regra,
+      final: b === 0 ? `Δ = 0² ${m < 0 ? "−" : "+"} ${Math.abs(m)} = ${num(delta)}` : `Δ = ${b * b} ${m < 0 ? '−' : '+'} ${Math.abs(m)} = ${num(delta)}`,
+      resumo: `Você escreveu −4ac = ${comSinal(-m)}, mas ${regra}. Conta certa: Δ = ${num(delta)}.`,
+    };
+  }
+  // divide_so_raiz: com b = 0, "0 ± r/2" já é a resposta certa e não há erro a mostrar
+  if (b === 0 || delta === 0) return null; // Δ = 0: não há ± para dividir
+  return {
+    topo: `${v} = (−b ± √Δ) / 2a`,
+    rotulo: `${v} =`,
+    rotuloX: 78,
+    errado: `${num(-b)} ± ${rq}/${d}`,
+    seta: `o ${num(den)} divide tudo`,
+    fracao: { cima, baixo: num(den) },
+    regra: exata ? `(${num(-b)} + ${rq})/${d}   e   (${num(-b)} − ${rq})/${d}` : `divida −b e √Δ por ${d}`,
+    final,
+    resumo: `Você escreveu ${num(-b)} ± ${rq}/${d}, dividindo só a raiz. O ${num(den)} divide o numerador inteiro: ${finalFala}.`,
+  };
+}
+
+// Kalam ocupa ~0,52 da altura por caractere: encolhe a fonte até caber na largura.
+const caber = (texto: string, base: number, largura: number) => Math.min(base, largura / Math.max(1, texto.length * 0.52));
+
+export function QuadroErro({ roteiro: r, etapa, largura = 360 }: { roteiro: Roteiro; etapa: number; largura?: number }) {
+  const W = 360;
+  const H = 250;
+  const alvo = 292; // centro do certo / da fração
+  const x0 = r.rotuloX + 14; // início do errado
+  const fsErrado = caber(r.errado, 30, alvo - 50 - x0);
+  const x1 = x0 + r.errado.length * fsErrado * 0.52; // fim do errado
+  const fsFracao = caber(r.fracao?.cima ?? '', 26, 104);
+  const meiaBarra = Math.max(30, ((r.fracao?.cima.length ?? 0) * fsFracao * 0.52) / 2 + 8);
+  const formas = [
+    // 2: risco vermelho em cima do que o aluno escreveu
+    etapa >= 2 && gerador.line(x0 - 4, 100, x1 + 4, 90, { stroke: cor.erro, strokeWidth: 2.5, roughness: 1, seed: 11 }),
+    // 3: seta do errado até o certo
+    etapa >= 3 &&
+      gerador.curve(
+        [
+          [(x0 + x1) / 2, 74],
+          [((x0 + x1) / 2 + alvo) / 2, 38],
+          [alvo - 2, 62],
+        ],
+        { stroke: cor.primaria, strokeWidth: 2.5, roughness: 0.9, seed: 13 },
+      ),
+    etapa >= 3 &&
+      gerador.linearPath(
+        [
+          [alvo - 14, 56],
+          [alvo - 1, 66],
+          [alvo + 4, 50],
+        ],
+        { stroke: cor.primaria, strokeWidth: 2.5, roughness: 0.6, seed: 14 },
+      ),
+    // 3 (divisão): traço de fração cobrindo o numerador inteiro
+    etapa >= 3 &&
+      r.fracao &&
+      gerador.line(alvo - meiaBarra, 98, alvo + meiaBarra, 96, { stroke: cor.primaria, strokeWidth: 3, roughness: 0.8, seed: 16 }),
+    // 4: marca-texto na conta certa
+    etapa >= 4 && gerador.line(40, 214, 320, 214, { stroke: cor.marcaTexto, strokeWidth: 10, roughness: 1.5, seed: 15 }),
+  ].filter(Boolean) as Forma[];
+  return (
+    <Svg width={largura} height={(largura / W) * H} viewBox={`0 0 ${W} ${H}`}>
+      <Rabisco formas={formas} />
+      {etapa >= 1 ? (
+        <>
+          <SvgText fontFamily="Kalam_400Regular" x={180} y={30} fontSize={caber(r.topo, 22, 330)} fill={cor.tinta} textAnchor="middle">
+            {r.topo}
+          </SvgText>
+          <SvgText fontFamily="Kalam_700Bold" x={r.rotuloX} y={106} fontSize={30} fill={cor.tinta} textAnchor="end">
+            {r.rotulo}
+          </SvgText>
+          <SvgText fontFamily="Kalam_700Bold" x={x0} y={106} fontSize={fsErrado} fill={etapa >= 2 ? cor.erro : cor.tinta}>
+            {r.errado}
+          </SvgText>
+        </>
+      ) : null}
+      {etapa >= 2 ? (
+        <SvgText fontFamily="Inter_500Medium" x={(x0 + x1) / 2} y={134} fontSize={13} fill={cor.erro} textAnchor="middle">
+          você escreveu
+        </SvgText>
+      ) : null}
+      {etapa >= 3 ? (
+        <>
+          <SvgText fontFamily="Inter_500Medium" x={alvo} y={142} fontSize={13} fill={cor.primaria} textAnchor="middle">
+            {r.seta}
+          </SvgText>
+          {r.certo ? (
+            <SvgText fontFamily="Kalam_700Bold" x={alvo} y={110} fontSize={caber(r.certo, 34, 96)} fill={cor.primaria} textAnchor="middle">
+              {r.certo}
+            </SvgText>
+          ) : null}
+          {r.fracao ? (
+            <>
+              <SvgText fontFamily="Kalam_700Bold" x={alvo} y={90} fontSize={fsFracao} fill={cor.primaria} textAnchor="middle">
+                {r.fracao.cima}
+              </SvgText>
+              <SvgText fontFamily="Kalam_700Bold" x={alvo} y={124} fontSize={26} fill={cor.primaria} textAnchor="middle">
+                {r.fracao.baixo}
+              </SvgText>
+            </>
+          ) : null}
+          <SvgText fontFamily="Kalam_400Regular" x={180} y={166} fontSize={caber(r.regra, 20, 330)} fill={cor.texto2} textAnchor="middle">
+            {r.regra}
+          </SvgText>
+        </>
+      ) : null}
+      {etapa >= 4 ? (
+        <SvgText fontFamily="Kalam_700Bold" x={180} y={208} fontSize={caber(r.final, 24, 320)} fill={cor.tinta} textAnchor="middle">
+          {r.final}
+        </SvgText>
+      ) : null}
     </Svg>
   );
 }

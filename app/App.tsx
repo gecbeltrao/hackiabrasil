@@ -3,7 +3,7 @@ import { Kalam_400Regular, Kalam_700Bold } from '@expo-google-fonts/kalam';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { api, Questao, ResponderRes } from './src/api';
+import { api, ErroApi, Questao, ResponderRes } from './src/api';
 import {
   TelaDiagnostico,
   TelaExplicacao,
@@ -56,6 +56,7 @@ export default function App({ onConcluir, assunto }: { onConcluir?: () => void; 
   const [email, setEmail] = useState('');
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroTurma, setErroTurma] = useState<string | null>(null); // código errado: mostra no formulário
 
   const [original, setOriginal] = useState<Questao | null>(null); // questão do assunto
   const [base, setBase] = useState<Questao | null>(null); // questão de reforço
@@ -90,7 +91,18 @@ export default function App({ onConcluir, assunto }: { onConcluir?: () => void; 
   // Cadastro de verdade: POST /entrar grava o aluno no banco e ele fica logado.
   const entrar = (codigo: string, assuntoLivre?: string) =>
     tentar(async () => {
-      const a = await api.entrar({ codigo_turma: codigo, apelido, gostos, login: email || undefined });
+      setErroTurma(null);
+      let a;
+      try {
+        a = await api.entrar({ codigo_turma: codigo, apelido, gostos, login: email || undefined });
+      } catch (e) {
+        // 404 só vem de código de turma que não existe; o resto vai para a tela de erro.
+        if (e instanceof ErroApi && e.status === 404) {
+          setErroTurma(e.message);
+          return;
+        }
+        throw e;
+      }
       setAlunoId(a.aluno_id);
       salvarSessao({
         perfil: 'aluno', alunoId: a.aluno_id, professorId: null, nome: apelido, gostos,
@@ -208,7 +220,18 @@ export default function App({ onConcluir, assunto }: { onConcluir?: () => void; 
       case 'assunto':
         return <TelaAssunto onVoltar={() => setEtapa('modo')} onComecar={(id) => entrar('', id)} carregando={carregando} />;
       case 'turma':
-        return <TelaTurma onVoltar={() => setEtapa('modo')} onEntrar={entrar} carregando={carregando} />;
+        return (
+          <TelaTurma
+            onVoltar={() => {
+              setErroTurma(null);
+              setEtapa('modo');
+            }}
+            onEntrar={entrar}
+            carregando={carregando}
+            erro={erroTurma}
+            onEditar={() => setErroTurma(null)}
+          />
+        );
       case 'partida':
         return <TelaPartida tema={tema.nome} alunoId={alunoId} onComecar={() => setEtapa('questao')} />;
       case 'questao':
@@ -230,6 +253,7 @@ export default function App({ onConcluir, assunto }: { onConcluir?: () => void; 
         return (
           <TelaExplicacao
             res={diag!}
+            expressao={original?.expressao}
             tema={tema}
             onVoltar={() => setEtapa('diagnostico')}
             onPraticar={praticar}
