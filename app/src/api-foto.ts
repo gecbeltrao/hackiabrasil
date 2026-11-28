@@ -4,6 +4,7 @@
 //
 //   POST /resolucao/foto   multipart: foto (jpeg), aluno_id, questao_id  -> { analise_id, status }
 //   GET  /resolucao/{id}                                                  -> Analise
+import { File, UploadType } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import { API_URL, type Lacuna } from './api';
@@ -33,16 +34,26 @@ export interface EnviarFotoReq {
 // ---------- Cliente real ----------
 
 async function enviarFotoReal(req: EnviarFotoReq): Promise<Analise> {
+  if (Platform.OS !== 'web') {
+    // O fetch do Expo SDK 58 não aceita { uri, name, type } no FormData
+    // ("Unsupported FormDataPart implementation"): o envio nativo usa o expo-file-system.
+    const res = await new File(req.uri)
+      .createUploadTask(`${API_URL}/resolucao/foto`, {
+        httpMethod: 'POST',
+        uploadType: UploadType.MULTIPART,
+        fieldName: 'foto',
+        mimeType: 'image/jpeg',
+        parameters: { aluno_id: req.aluno_id, questao_id: req.questao_id },
+      })
+      .uploadAsync();
+    if (res.status < 200 || res.status >= 300) throw new Error(`/resolucao/foto falhou: ${res.status}`);
+    return JSON.parse(res.body) as Analise;
+  }
   const form = new FormData();
   form.append('aluno_id', req.aluno_id);
   form.append('questao_id', req.questao_id);
-  if (Platform.OS === 'web') {
-    const blob = await (await fetch(req.uri)).blob();
-    form.append('foto', blob, 'resolucao.jpg');
-  } else {
-    // React Native aceita { uri, name, type } no FormData
-    form.append('foto', { uri: req.uri, name: 'resolucao.jpg', type: 'image/jpeg' } as unknown as Blob);
-  }
+  const blob = await (await fetch(req.uri)).blob();
+  form.append('foto', blob, 'resolucao.jpg');
   const r = await fetch(`${API_URL}/resolucao/foto`, { method: 'POST', body: form });
   if (!r.ok) throw new Error(`/resolucao/foto falhou: ${r.status}`);
   return r.json();
