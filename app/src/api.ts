@@ -31,6 +31,7 @@ export interface QuestaoReq {
 export interface Questao {
   questao_id: string;
   habilidade_id: string;
+  titulo?: string; // ex.: "Trajetória da bola" [extra, não está no contrato]
   enunciado: string;
   expressao: string;
   alternativas: Alternativa[];
@@ -47,6 +48,7 @@ export interface Explicacao {
   teoria: string;
   formula: string;
   exemplo: string;
+  calculo?: string; // "o que você calculou" [extra, não está no contrato]
 }
 export type Proximo =
   | { tipo: 'questao_base'; habilidade_id: string; voltar_para: string }
@@ -59,6 +61,7 @@ export interface ResponderRes {
   habilidade_base?: string;
   explicacao?: Explicacao;
   desenho?: Lacuna;
+  resolucao?: string[]; // passos da resolução certa [extra, não está no contrato]
   proximo: Proximo;
 }
 
@@ -74,7 +77,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return r.json() as Promise<T>;
 }
 
-// ---------- Mock (roteiro da Ana) ----------
+// ---------- Mock (roteiro da Ana, igual ao design) ----------
 
 const espera = (ms = 600) => new Promise((res) => setTimeout(res, ms));
 
@@ -82,64 +85,77 @@ const QUESTOES: Record<string, Questao> = {
   q1: {
     questao_id: 'q1',
     habilidade_id: 'funcao_2grau',
+    titulo: 'Trajetória da Bola',
     enunciado:
-      'Num treino, a altura da bola depois do chute segue a equação x² − 5x + 6 = 0, ' +
-      'em que x é o tempo em segundos. Em quais instantes a bola toca o chão?',
-    expressao: 'x² − 5x + 6 = 0',
+      'Num chute, a altura da bola é h(t) = −t² + 5t − 6. Ela toca o chão quando h = 0, ' +
+      'ou seja, quando t² − 5t + 6 = 0. Em quais instantes isso acontece?',
+    expressao: 't² − 5t + 6 = 0',
     alternativas: [
-      { id: 'A', texto: 'x = 2 e x = 3' },
-      { id: 'B', texto: 'x = −2 e x = −3' }, // usou −b = −5
-      { id: 'C', texto: 'x = 1 e x = 6' }, // errou o sinal no Δ
-      { id: 'D', texto: 'x = 2,5 ± 1' }, // dividiu só a raiz por 2a
+      { id: 'A', texto: 't = 1 s  e  t = 6 s' }, // errou o sinal no Δ
+      { id: 'B', texto: 't = 2 s  e  t = 3 s' }, // certa
+      { id: 'C', texto: 't = −2 s  e  t = −3 s' }, // usou −b = −5 (erro da Ana)
+      { id: 'D', texto: 't = 4,5 s  e  t = 5,5 s' }, // dividiu só a raiz por 2a
     ],
   },
   qb1: {
     questao_id: 'qb1',
     habilidade_id: 'regra_sinais',
-    enunciado:
-      'O saldo de gols do time era −5. A federação anulou essa punição, ou seja, ' +
-      'tirou o −5. Quanto é −(−5)?',
-    expressao: '−(−5) = ?',
+    titulo: 'Praticando a regra de sinais',
+    enunciado: 'Se b = −8, quanto vale −b?',
+    expressao: '−(−8) = ?',
     alternativas: [
-      { id: 'A', texto: '5' },
-      { id: 'B', texto: '−5' },
+      { id: 'A', texto: '−8' },
+      { id: 'B', texto: '+8' },
       { id: 'C', texto: '0' },
-      { id: 'D', texto: '−10' },
+      { id: 'D', texto: '−16' },
     ],
   },
 };
 
-const GABARITO: Record<string, string> = { q1: 'A', qb1: 'A' };
+const GABARITO: Record<string, string> = { q1: 'B', qb1: 'B' };
+
+const RESOLUCAO: Record<string, string[]> = {
+  q1: [
+    't² − 5t + 6 = 0',
+    'a = 1, b = −5, c = 6, Δ = 25 − 24 = 1',
+    't = (−(−5) ± 1) / 2 = (5 ± 1) / 2',
+    't₁ = 3 s  e  t₂ = 2 s',
+  ],
+  qb1: ['−(−8) = +8', 'O oposto de −8 é +8.'],
+};
 
 const ERROS_Q1: Record<string, { lacuna: Lacuna; habilidade_base: string; explicacao: Explicacao }> = {
-  B: {
+  C: {
     lacuna: 'sinal_menos_b',
     habilidade_base: 'regra_sinais',
     explicacao: {
-      diagnostico: 'Seu caminho está certo até Bhaskara; o problema é o sinal de −b.',
-      teoria: 'Na fórmula, −b é o oposto de b. Se b = −5, então −b = −(−5). Menos com menos dá mais.',
-      formula: 'b = −5  →  −b = −(−5) = 5',
-      exemplo: 'Se o time tinha saldo −5 e anularam esse −5, o saldo sobe 5: −(−5) = 5.',
+      diagnostico: 'Seu raciocínio em Bhaskara está no caminho certo. A dúvida está apenas na aplicação do sinal de −b.',
+      calculo: 't = (−5 ± 1) / 2',
+      teoria: 'O sinal de menos na fórmula significa o oposto de b.',
+      formula: '−(−5) = +5',
+      exemplo: 'No saldo de gols: anular 5 gols contra é o mesmo que ganhar 5 a favor.',
     },
   },
-  C: {
+  A: {
     lacuna: 'delta_sinal',
     habilidade_base: 'regra_sinais',
     explicacao: {
-      diagnostico: 'O erro está no cálculo do Δ: o sinal de −4ac.',
-      teoria: 'Δ = b² − 4ac. Com a = 1 e c = 6, −4ac = −24. E b² é sempre positivo.',
+      diagnostico: 'Você montou Bhaskara certinho. O ponto de atenção está no sinal dentro do Δ.',
+      calculo: 'Δ = 25 + 24 = 49',
+      teoria: 'Δ = b² − 4ac. Com a = 1 e c = 6, o termo −4ac vale −24.',
       formula: 'Δ = (−5)² − 4·1·6 = 25 − 24 = 1',
-      exemplo: '(−5)² é (−5)·(−5) = 25, não −25.',
+      exemplo: 'Se o time tem 25 pontos e perde 24 numa punição, fica com 1, não com 49.',
     },
   },
   D: {
     lacuna: 'divide_so_raiz',
     habilidade_base: 'fracoes',
     explicacao: {
-      diagnostico: 'Você dividiu só a raiz por 2a. O 2a divide o numerador inteiro.',
-      teoria: 'x = (−b ± √Δ) / 2a: tudo o que está em cima é dividido por 2a.',
-      formula: 'x = (5 ± 1) / 2  →  x = 3 ou x = 2',
-      exemplo: 'Dividir 6 gols entre 2 jogos: (4 + 2)/2 = 3, não 4 + 2/2.',
+      diagnostico: 'Os valores de Δ e −b estão certos. O 2a precisa dividir o numerador inteiro.',
+      calculo: 't = 5 ± 1/2',
+      teoria: 'Em x = (−b ± √Δ) / 2a, tudo o que está em cima é dividido por 2a.',
+      formula: 't = (5 ± 1) / 2  →  3 ou 2',
+      exemplo: 'Dividir 6 gols em 2 jogos: (5 + 1) / 2 = 3 por jogo, não 5 + 1/2.',
     },
   },
 };
@@ -166,27 +182,28 @@ const mock = {
   async responder(req: ResponderReq): Promise<ResponderRes> {
     await espera(900);
     const correta = GABARITO[req.questao_id] === req.alternativa_id;
+    const resolucao = RESOLUCAO[req.questao_id];
 
     if (correta) {
       const origem = voltarPara[req.questao_id];
       return origem
-        ? { correta, proximo: { tipo: 'voltar', questao_id: origem } }
-        : { correta, proximo: { tipo: 'avancar' } };
+        ? { correta, resolucao, proximo: { tipo: 'voltar', questao_id: origem } }
+        : { correta, resolucao, proximo: { tipo: 'avancar' } };
     }
 
-    // errou a questão de base: mesma revisão de novo
+    // errou a questão de base: continua na revisão
     if (req.questao_id !== 'q1') {
       return {
         correta,
         lacuna: 'sinal_menos_b',
         habilidade_base: 'regra_sinais',
-        explicacao: ERROS_Q1.B.explicacao,
+        explicacao: ERROS_Q1.C.explicacao,
         desenho: 'sinal_menos_b',
         proximo: { tipo: 'questao_base', habilidade_id: 'regra_sinais', voltar_para: voltarPara[req.questao_id] },
       };
     }
 
-    const e = ERROS_Q1[req.alternativa_id] ?? ERROS_Q1.B;
+    const e = ERROS_Q1[req.alternativa_id] ?? ERROS_Q1.C;
     voltarPara.qb1 = 'q1'; // o mock só tem uma questão de base (qb1)
     return {
       correta,
@@ -210,7 +227,7 @@ export const api = USE_MOCK
     };
 
 // Para reabrir uma questão já gerada (proximo.tipo === 'voltar').
-// No backend real isso pode virar GET /questao/{id}; no mock, vem do cache.
+// No backend real isso pode virar GET /questao/{id}; no mock vem do cache.
 export async function buscarQuestao(questao_id: string): Promise<Questao | undefined> {
   return QUESTOES[questao_id];
 }
