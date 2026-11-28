@@ -42,7 +42,9 @@ def entrar(dados: EntrarIn, tarefas: BackgroundTasks, repo: Repo = Depends(get_r
         if turma is None:
             raise _nao_encontrada(codigo)
 
-    aluno_id = repo.criar_aluno(dados.apelido, list(dados.gostos), turma["id"] if turma else None)
+    if dados.login and repo.login_em_uso(dados.login):
+        raise HTTPException(409, "Esse e-mail já tem conta. Use Entrar.")
+    aluno_id = repo.criar_aluno(dados.apelido, list(dados.gostos), turma["id"] if turma else None, dados.login)
     if turma:  # assunto conhecido: o Devin já começa a escrever a 1ª questão
         tarefas.add_task(rotas_questoes.pre_aquecer, aluno_id, turma["assunto"])
     return EntrarOut(
