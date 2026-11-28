@@ -83,10 +83,6 @@ backend/app/routers/    rotas do CONTRATO.md (/entrar, /questao, /responder, /tu
 backend/app/mocks.py    respostas falsas do caso da Ana, até a lógica real ficar pronta
 backend/app/services/   matematica (SymPy), ia (funções da IA), devin (cliente API v3)
 backend/app/schemas.py  modelos Pydantic (espelham os tipos de app/src/api.ts)
-backend/app/db.py       cliente Supabase
-supabase/migrations/    schema do banco
 ```
 
 Testes: `.venv/bin/pip install -r requirements-dev.txt` e `.venv/bin/pytest` (no Windows, `.venv\Scripts\...`).
-
-Banco: aplique `supabase/migrations/*.sql` no projeto Supabase (SQL Editor ou `supabase db push`).
