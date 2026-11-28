@@ -28,8 +28,14 @@ import {
 
 // ---------- 03 · Identificação (só apelido: guardamos o mínimo) ----------
 
-export function TelaIdentificacao({ onContinuar }: { onContinuar: (apelido: string) => void }) {
-  const [apelido, setApelido] = useState('');
+export function TelaIdentificacao({
+  inicial = '',
+  onContinuar,
+}: {
+  inicial?: string;
+  onContinuar: (apelido: string) => void;
+}) {
+  const [apelido, setApelido] = useState(inicial);
   const ok = apelido.trim().length > 0;
   return (
     <Tela rodape={<BotaoPrimario seta desabilitado={!ok} onPress={() => onContinuar(apelido.trim())}>Continuar</BotaoPrimario>}>
@@ -63,8 +69,16 @@ const INTERESSES: { id: string; texto: string; icone: Icone }[] = [
   { id: 'arte', texto: 'Desenho & Arte', icone: 'palette' },
 ];
 
-export function TelaInteresses({ onVoltar, onSalvar }: { onVoltar: () => void; onSalvar: (gostos: string[]) => void }) {
-  const [sel, setSel] = useState<string[]>([]);
+export function TelaInteresses({
+  inicial = [],
+  onVoltar,
+  onSalvar,
+}: {
+  inicial?: string[];
+  onVoltar: () => void;
+  onSalvar: (gostos: string[]) => void;
+}) {
+  const [sel, setSel] = useState<string[]>(inicial);
   const alternar = (id: string) =>
     setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length < 3 ? [...s, id] : s));
   return (
@@ -145,7 +159,6 @@ export function TelaTurma({
           rotulo="Código"
           placeholder="MAT10A"
           autoCapitalize="characters"
-          maxLength={6}
           value={codigo}
           onChangeText={(t) => setCodigo(t.toUpperCase())}
         />
@@ -238,17 +251,19 @@ export function TelaQuestao({
         )}
       </Cartao>
 
-      <Cartao tom="suave" style={{ alignItems: 'center' }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch' }}>
-          <Text style={{ fontFamily: fonte.texto, color: cor.texto2 }}>
-            {reforco ? 'Inversão de sinal na reta' : 'Curva da trajetória'}
-          </Text>
-          <Text style={{ fontFamily: fonte.textoMedio, color: reforco ? cor.texto : cor.texto2 }}>
-            {reforco ? 'Oposto do oposto' : 't toca o solo em h = 0'}
-          </Text>
-        </View>
-        {reforco ? <RetaInversao largura={300} /> : <Parabola largura={300} />}
-      </Cartao>
+      {!reforco || questao.habilidade_id === 'regra_sinais' ? (
+        <Cartao tom="suave" style={{ alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch' }}>
+            <Text style={{ fontFamily: fonte.texto, color: cor.texto2 }}>
+              {reforco ? 'Inversão de sinal na reta' : 'Curva da trajetória'}
+            </Text>
+            <Text style={{ fontFamily: fonte.textoMedio, color: reforco ? cor.texto : cor.texto2 }}>
+              {reforco ? 'Oposto do oposto' : 't toca o solo em h = 0'}
+            </Text>
+          </View>
+          {reforco ? <RetaInversao largura={300} /> : <Parabola largura={300} />}
+        </Cartao>
+      ) : null}
 
       <View style={{ gap: 12 }}>
         {questao.alternativas.map((a) => (
@@ -266,7 +281,7 @@ export function TelaQuestao({
       {reforco && resultado && resultado.alternativa === sel ? (
         <Cartao tom={certa ? 'suave' : 'branco'} style={{ flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18 }}>
           <Bolha icone={certa ? 'check' : 'refresh'} tamanho={40} />
-          <Corpo style={{ flex: 1 }}>{certa ? 'Correto! ' + (resultado.res.resolucao?.[1] ?? '') : 'Ainda não. Lembre: o oposto de um negativo é positivo.'}</Corpo>
+          <Corpo style={{ flex: 1 }}>{certa ? 'Correto! ' + (resultado.res.resolucao?.[1] ?? '') : 'Ainda não. ' + (DICAS[questao.habilidade_id] ?? 'Tente de novo.')}</Corpo>
         </Cartao>
       ) : null}
 
@@ -316,7 +331,7 @@ export function TelaDiagnostico({
             <Rotulo>O que você calculou</Rotulo>
             <Caixinha>
               <Mono>{e.calculo}</Mono>
-              <Etiqueta tom="erro">atenção ao sinal</Etiqueta>
+              <Etiqueta tom="erro">{res.lacuna === 'divide_so_raiz' ? 'atenção à divisão' : 'atenção ao sinal'}</Etiqueta>
             </Caixinha>
           </>
         ) : null}
@@ -389,11 +404,19 @@ export function TelaExplicacao({
 
 // ---------- 16 · Dificuldade superada ----------
 
-export function TelaSuperada({ base, onVoltar }: { base?: string; onVoltar: () => void }) {
-  const nome = nomeHabilidade(base).toLowerCase();
+export function TelaSuperada({
+  base,
+  formula,
+  onVoltar,
+}: {
+  base?: string;
+  formula?: string;
+  onVoltar: () => void;
+}) {
+  const nome = nomeHabilidade(base);
   const passos = [
     ['1. Questão da bola de futebol', 'Ponto de partida do diagnóstico'],
-    [`2. Ajuste na ${nome}: −(−5) = +5`, 'O oposto de um negativo é positivo'],
+    [`2. Ajuste em ${nome.toLowerCase()}: ${formula ?? ''}`, DICAS[base ?? ''] ?? 'Base revisada'],
     ['3. Pré-requisito consolidado', 'Pronto para avançar com clareza'],
   ];
   return (
@@ -403,7 +426,7 @@ export function TelaSuperada({ base, onVoltar }: { base?: string; onVoltar: () =
           <MaterialIcons name="military-tech" size={48} color={cor.tinta} />
         </View>
         <Titulo centro>Dificuldade superada</Titulo>
-        <Subtitulo centro>Você dominou a {nome}</Subtitulo>
+        <Subtitulo centro>Pré-requisito revisado: {nome}</Subtitulo>
       </View>
       <Cartao tom="destaque" style={{ gap: 0 }}>
         {passos.map(([t, d], i) => (
@@ -491,6 +514,11 @@ export function TelaRetorno({
 }
 
 // ---------- helpers ----------
+
+const DICAS: Record<string, string> = {
+  regra_sinais: 'O oposto de um negativo é positivo.',
+  fracoes: 'O denominador divide o numerador inteiro.',
+};
 
 function nomeHabilidade(id?: string) {
   return (

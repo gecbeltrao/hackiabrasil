@@ -91,7 +91,7 @@ const QUESTOES: Record<string, Questao> = {
       'ou seja, quando t² − 5t + 6 = 0. Em quais instantes isso acontece?',
     expressao: 't² − 5t + 6 = 0',
     alternativas: [
-      { id: 'A', texto: 't = 1 s  e  t = 6 s' }, // errou o sinal no Δ
+      { id: 'A', texto: 't = −1 s  e  t = 6 s' }, // errou o sinal no Δ (Δ = 49)
       { id: 'B', texto: 't = 2 s  e  t = 3 s' }, // certa
       { id: 'C', texto: 't = −2 s  e  t = −3 s' }, // usou −b = −5 (erro da Ana)
       { id: 'D', texto: 't = 4,5 s  e  t = 5,5 s' }, // dividiu só a raiz por 2a
@@ -110,9 +110,25 @@ const QUESTOES: Record<string, Questao> = {
       { id: 'D', texto: '−16' },
     ],
   },
+  qb2: {
+    questao_id: 'qb2',
+    habilidade_id: 'fracoes',
+    titulo: 'Praticando frações',
+    enunciado: 'O time fez 5 gols num jogo e 1 no outro. Qual a média de gols por jogo?',
+    expressao: '(5 + 1) / 2 = ?',
+    alternativas: [
+      { id: 'A', texto: '5,5' },
+      { id: 'B', texto: '3' },
+      { id: 'C', texto: '6' },
+      { id: 'D', texto: '0,5' },
+    ],
+  },
 };
 
-const GABARITO: Record<string, string> = { q1: 'B', qb1: 'B' };
+// habilidade de base → questão de reforço
+const QUESTAO_BASE: Record<string, string> = { regra_sinais: 'qb1', fracoes: 'qb2' };
+
+const GABARITO: Record<string, string> = { q1: 'B', qb1: 'B', qb2: 'B' };
 
 const RESOLUCAO: Record<string, string[]> = {
   q1: [
@@ -122,6 +138,7 @@ const RESOLUCAO: Record<string, string[]> = {
     't₁ = 3 s  e  t₂ = 2 s',
   ],
   qb1: ['−(−8) = +8', 'O oposto de −8 é +8.'],
+  qb2: ['(5 + 1) / 2 = 6 / 2 = 3', 'O 2 divide o numerador inteiro: 5 + 1 = 6, e 6 / 2 = 3.'],
 };
 
 const ERROS_Q1: Record<string, { lacuna: Lacuna; habilidade_base: string; explicacao: Explicacao }> = {
@@ -176,7 +193,8 @@ const mock = {
 
   async questao(req: QuestaoReq): Promise<Questao> {
     await espera(900); // a IA demora
-    return req.habilidade_id === 'funcao_2grau' ? QUESTOES.q1 : QUESTOES.qb1;
+    if (req.habilidade_id === 'funcao_2grau') return QUESTOES.q1;
+    return QUESTOES[QUESTAO_BASE[req.habilidade_id] ?? 'qb1'];
   },
 
   async responder(req: ResponderReq): Promise<ResponderRes> {
@@ -193,18 +211,20 @@ const mock = {
 
     // errou a questão de base: continua na revisão
     if (req.questao_id !== 'q1') {
+      const hab = QUESTOES[req.questao_id].habilidade_id;
+      const e = hab === 'fracoes' ? ERROS_Q1.D : ERROS_Q1.C;
       return {
         correta,
-        lacuna: 'sinal_menos_b',
-        habilidade_base: 'regra_sinais',
-        explicacao: ERROS_Q1.C.explicacao,
-        desenho: 'sinal_menos_b',
-        proximo: { tipo: 'questao_base', habilidade_id: 'regra_sinais', voltar_para: voltarPara[req.questao_id] },
+        lacuna: e.lacuna,
+        habilidade_base: hab,
+        explicacao: e.explicacao,
+        desenho: e.lacuna,
+        proximo: { tipo: 'questao_base', habilidade_id: hab, voltar_para: voltarPara[req.questao_id] },
       };
     }
 
     const e = ERROS_Q1[req.alternativa_id] ?? ERROS_Q1.C;
-    voltarPara.qb1 = 'q1'; // o mock só tem uma questão de base (qb1)
+    voltarPara[QUESTAO_BASE[e.habilidade_base]] = 'q1';
     return {
       correta,
       lacuna: e.lacuna,

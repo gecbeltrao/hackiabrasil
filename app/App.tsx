@@ -140,6 +140,7 @@ export default function App() {
       case 'identificacao':
         return (
           <TelaIdentificacao
+            inicial={apelido}
             onContinuar={(a) => {
               setApelido(a);
               setEtapa('interesses');
@@ -149,6 +150,7 @@ export default function App() {
       case 'interesses':
         return (
           <TelaInteresses
+            inicial={gostos}
             onVoltar={() => setEtapa('identificacao')}
             onSalvar={(g) => {
               setGostos(g);
@@ -198,7 +200,9 @@ export default function App() {
           />
         );
       case 'superada':
-        return <TelaSuperada base={diag?.habilidade_base} onVoltar={voltarOriginal} />;
+        return (
+          <TelaSuperada base={diag?.habilidade_base} formula={diag?.explicacao?.formula} onVoltar={voltarOriginal} />
+        );
       case 'retorno':
         return (
           <TelaRetorno
@@ -206,7 +210,11 @@ export default function App() {
             res={resultado!.res}
             alternativa={resultado!.alternativa}
             apelido={apelido}
-            onFechar={() => setEtapa('identificacao')}
+            onFechar={() => {
+              setApelido('');
+              setGostos([]);
+              setEtapa('identificacao');
+            }}
           />
         );
     }
