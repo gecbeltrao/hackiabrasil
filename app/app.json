@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "AdaptIA",
+    "name": "lacuna.AI",
     "slug": "adaptia",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -35,7 +35,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "O AdaptIA usa a câmera para fotografar a resolução da questão no seu caderno."
+          "cameraPermission": "O lacuna.AI usa a câmera para fotografar a resolução da questão no seu caderno."
         }
       ]
     ],

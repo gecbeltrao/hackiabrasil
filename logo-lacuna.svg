@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 260" width="660" height="260">
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&amp;display=swap');
+      .mao { font-family: 'Kalam', 'Segoe Print', cursive; font-weight: 700; }
+    </style>
+    <pattern id="grade" width="22" height="22" patternUnits="userSpaceOnUse">
+      <path d="M22 0H0V22" fill="none" stroke="#dfe7f1" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- papel quadriculado -->
+  <rect width="660" height="260" fill="#fbf8f1"/>
+  <rect width="660" height="260" fill="url(#grade)"/>
+
+  <!-- ===== ícone: quadrados de caderno com uma lacuna ===== -->
+  <g stroke="#1b1f3b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- peças preenchidas (traço levemente torto, à mão) -->
+    <path d="M46 62 L 112 60 L 114 126 L 48 128 Z" fill="#1f4fd1"/>
+    <path d="M122 60 L 188 62 L 186 128 L 120 126 Z" fill="#ffe066"/>
+    <path d="M48 138 L 114 136 L 112 202 L 46 200 Z" fill="#ffffff"/>
+    <!-- rabisco de "conta" na peça branca -->
+    <path d="M60 160 C 70 154, 80 166, 92 158 M 60 178 C 74 172, 86 184, 100 176" fill="none" stroke="#5b6275" stroke-width="2.5"/>
+  </g>
+  <!-- a lacuna: contorno tracejado vermelho -->
+  <path d="M122 138 L 188 136 L 190 202 L 124 204 Z" fill="none" stroke="#d62828" stroke-width="3.5" stroke-dasharray="9 7" stroke-linejoin="round"/>
+  <text x="156" y="184" class="mao" font-size="40" fill="#d62828" text-anchor="middle">?</text>
+  <!-- a peça que a IA encontrou, voando para o lugar -->
+  <g transform="rotate(14 232 108)">
+    <path d="M206 80 L 258 78 L 260 130 L 208 132 Z" fill="#2a9d55" stroke="#1b1f3b" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M220 106 L 230 116 L 248 92" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- seta de caneta azul da peça até a lacuna -->
+  <g fill="none" stroke="#1f4fd1" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M232 148 C 230 172, 214 186, 196 186"/>
+    <path d="M206 176 L 194 186 L 207 194"/>
+  </g>
+
+  <!-- ===== nome lacuna.AI ===== -->
+  <!-- marca-texto atrás do .AI -->
+  <path d="M528 122 C 545 119, 572 123, 592 120" stroke="#ffe066" stroke-width="46" stroke-linecap="round" fill="none" opacity="0.9"/>
+  <text x="282" y="142" class="mao" font-size="74" fill="#1b1f3b">lacuna<tspan fill="#d62828">.</tspan><tspan fill="#1f4fd1">AI</tspan></text>
+  <!-- sublinhado de caneta -->
+  <path d="M286 168 C 360 162, 500 170, 628 160" stroke="#1f4fd1" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M320 176 C 400 172, 500 176, 606 169" stroke="#1f4fd1" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.6"/>
+  <!-- slogan -->
+  <text x="288" y="210" font-family="Inter, 'Segoe UI', sans-serif" font-size="17" fill="#5b6275">a IA que acha o que falta no seu raciocínio</text>
+</svg>

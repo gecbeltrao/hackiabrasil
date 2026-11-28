@@ -1,6 +1,6 @@
 // Desenhos "à mão" com rough.js (só o gerador, sem DOM) + react-native-svg.
 import rough from 'roughjs';
-import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Path, Text as SvgText, TSpan } from 'react-native-svg';
 import type { Lacuna } from './api';
 import { cor } from './theme';
 
@@ -332,6 +332,42 @@ export function QuadroErro({ roteiro: r, etapa, largura = 360 }: { roteiro: Rote
           {r.final}
         </SvgText>
       ) : null}
+    </Svg>
+  );
+}
+
+// Logo lacuna.AI: quadrados de caderno com uma peça faltando (a lacuna)
+// e a peça certa chegando. Mesmo desenho de logo-lacuna.svg, sem o slogan.
+export function LogoLacuna({ largura = 300 }: { largura?: number }) {
+  const W = 600;
+  const H = 170;
+  return (
+    <Svg width={largura} height={(largura / W) * H} viewBox={`36 40 ${W} ${H}`}>
+      <G stroke={cor.tinta} strokeWidth={4} strokeLinejoin="round" strokeLinecap="round">
+        <Path d="M46 62 L 112 60 L 114 126 L 48 128 Z" fill={cor.primaria} />
+        <Path d="M122 60 L 188 62 L 186 128 L 120 126 Z" fill={cor.marcaTexto} />
+        <Path d="M48 138 L 114 136 L 112 202 L 46 200 Z" fill={cor.branco} />
+        <Path d="M60 160 C 70 154, 80 166, 92 158 M 60 178 C 74 172, 86 184, 100 176" fill="none" stroke={cor.texto2} strokeWidth={2.5} />
+      </G>
+      <Path d="M122 138 L 188 136 L 190 202 L 124 204 Z" fill="none" stroke={cor.erro} strokeWidth={3.5} strokeDasharray="9 7" strokeLinejoin="round" />
+      <SvgText x={156} y={184} fontFamily="Kalam_700Bold" fontSize={40} fill={cor.erro} textAnchor="middle">
+        ?
+      </SvgText>
+      {/* peça certa já girada 14° (sem transform: na web ele vira transform-origin inválido) */}
+      <Path d="M213.5 74.5 L 264.5 85.2 L 253.8 136.1 L 202.9 125.5 Z" fill={cor.certo} stroke={cor.tinta} strokeWidth={4} strokeLinejoin="round" />
+      <Path d="M220.8 103.2 L 228.1 115.3 L 251.4 96.4" fill="none" stroke={cor.branco} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+      <G fill="none" stroke={cor.primaria} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round">
+        <Path d="M232 148 C 230 172, 214 186, 196 186" />
+        <Path d="M206 176 L 194 186 L 207 194" />
+      </G>
+      <Path d="M528 122 C 545 119, 572 123, 592 120" stroke={cor.marcaTexto} strokeWidth={46} strokeLinecap="round" fill="none" opacity={0.9} />
+      <SvgText x={282} y={142} fontFamily="Kalam_700Bold" fontSize={74} fill={cor.tinta}>
+        lacuna
+        <TSpan fill={cor.erro}>.</TSpan>
+        <TSpan fill={cor.primaria}>AI</TSpan>
+      </SvgText>
+      <Path d="M286 168 C 360 162, 500 170, 628 160" stroke={cor.primaria} strokeWidth={4} strokeLinecap="round" fill="none" />
+      <Path d="M320 176 C 400 172, 500 176, 606 169" stroke={cor.primaria} strokeWidth={2} strokeLinecap="round" fill="none" opacity={0.6} />
     </Svg>
   );
 }

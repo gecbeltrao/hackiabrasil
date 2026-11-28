@@ -12,7 +12,7 @@ for r in (contas.router, alunos.router, questoes.router, turmas.router, habilida
 
 @app.get("/")
 def root():
-    return {"app": "AdaptIA API", "health": "/health", "docs": "/docs"}
+    return {"app": "lacuna.AI API", "health": "/health", "docs": "/docs"}
 
 
 @app.get("/health")
