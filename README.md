@@ -1,4 +1,4 @@
-# AdaptIA — HackIA Brasil
+# lacuna.AI — HackIA Brasil
 
 Plataforma de ensino adaptativo: descobre o pré-requisito que falta ao aluno,
 revisa a base com os gostos dele e avisa o professor sobre a turma.

@@ -90,7 +90,7 @@ export function TelaPerfil() {
       }
     >
       <Topo esquerda="arrow-back" onEsquerda={() => router.back()} />
-      <Titulo>Como você vai usar o AdaptIA?</Titulo>
+      <Titulo>Como você vai usar o lacuna.AI?</Titulo>
       <Subtitulo>Mostramos as ferramentas certas para quem aprende e para quem ensina.</Subtitulo>
       <Opcao
         icone="school"
@@ -387,7 +387,7 @@ export function TelaInicio() {
   return (
     <Tela rodape={<Abas abas={ABAS_ALUNO} ativa="Início" />}>
       <Topo
-        centro={<Text style={{ fontFamily: fonte.titulo, fontSize: 22, color: cor.tinta }}>AdaptIA</Text>}
+        centro={<Text style={{ fontFamily: fonte.titulo, fontSize: 22, color: cor.tinta }}>lacuna.AI</Text>}
         direita={
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <BotaoIcone icone="notifications-none" rotulo="Notificações" aviso={!!lacuna || !!atividade} onPress={() => router.push('/aluno/notificacoes')} />

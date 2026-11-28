@@ -164,7 +164,7 @@ async def _devin_com_foto(foto: bytes, nome: str, tipo: str, prompt: str) -> tup
                 "structured_output_required": True,
                 "devin_mode": DEVIN_MODE,
                 "max_acu_limit": DEVIN_MAX_ACU,
-                "title": "AdaptIA · OCR da resolução",
+                "title": "lacuna.AI · OCR da resolução",
                 "tags": ["adaptia", "ocr"],
                 "memory_enabled": False,
                 "repos": [],
