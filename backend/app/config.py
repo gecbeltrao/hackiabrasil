@@ -25,3 +25,5 @@ DEVIN_MAX_ACU = float(os.getenv("DEVIN_MAX_ACU", "1"))
 PREPARO_TTL = float(os.getenv("PREPARO_TTL", "3600"))
 PREPARO_MAX_ENTRADAS = int(os.getenv("PREPARO_MAX_ENTRADAS", "256"))
 PREPARO_CONCORRENCIA = int(os.getenv("PREPARO_CONCORRENCIA", "2"))
+# Quanto o /questao espera o Devin escrever o enunciado antes de usar o texto pronto (s).
+PREPARO_ESPERA = float(os.getenv("PREPARO_ESPERA", "25"))
