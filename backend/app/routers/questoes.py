@@ -1,6 +1,11 @@
+import logging
+
+import psycopg
 from fastapi import APIRouter, Depends, HTTPException
+from psycopg.rows import dict_row
 from starlette.concurrency import run_in_threadpool
 
+from app import config
 from app.db import Repo, get_repo
 from app.schemas import Alternativa, Explicacao, Proximo, QuestaoIn, QuestaoOut, ResponderIn, ResponderOut
 from app.services import ia, memoria, preparo
@@ -9,6 +14,7 @@ from app.services.questoes import (
 )
 
 router = APIRouter(tags=["questoes"])
+log = logging.getLogger(__name__)
 
 _FORMULAS = {
     "sinal_menos_b": "−b",
@@ -64,23 +70,8 @@ def _gostos(historico: memoria.MemoriaAluno) -> list[str]:
     return perfil.gostos
 
 
-def contexto_da_questao(gerada: QuestaoGerada, modelo: dict | None) -> tuple[str, str]:
-    expressao = gerada.expressao or ""
-    contexto = (modelo and modelo["contexto_base"]) or gerada.enunciado
-    if gerada.habilidade_id == "funcao_2grau":
-        # O contexto da professora ("Altura da bola num chute") ganha sempre a pergunta com a equação.
-        pergunta = f"ncontre as raízes de {ia.notacao_exibicao(expressao)} = 0."
-        base = ((modelo and modelo["contexto_base"]) or "").strip().rstrip(".:")
-        contexto = f"{base}: e{pergunta}" if base else f"E{pergunta}"
-
-    return contexto, expressao
-
-
-@router.post("/questao", response_model=QuestaoOut, response_model_exclude_none=True)
-async def questao(dados: QuestaoIn, repo: Repo = Depends(get_repo, scope="function")):
-    """Gera e persiste a questão antes de devolver somente seus campos públicos."""
-    habilidade = dados.habilidade_id
-    aluno = await run_in_threadpool(_aluno, repo, dados.aluno_id)
+async def _contexto_da_questao(repo: Repo, aluno: dict, habilidade: str) -> tuple[QuestaoGerada, str, str]:
+    """Questão do motor + o contexto e a expressão que viram a chave do texto preparado pelo Devin."""
     modelo = await run_in_threadpool(repo.modelo_da_habilidade, habilidade, aluno.get("turma_id"))
     valores = {coef: modelo[coef] for coef in ("a", "b", "c")} if modelo else None
     try:
@@ -90,15 +81,55 @@ async def questao(dados: QuestaoIn, repo: Repo = Depends(get_repo, scope="functi
     except ModeloInvalido as e:
         raise HTTPException(422, "O modelo desta habilidade não gerou uma questão válida") from e
 
-    contexto, expressao = contexto_da_questao(gerada, modelo)
+    expressao = gerada.expressao or ""
+    contexto = (modelo and modelo["contexto_base"]) or gerada.enunciado
+    if habilidade == "funcao_2grau":
+        # O contexto da professora ("Altura da bola num chute") ganha sempre a pergunta com a equação.
+        pergunta = f"ncontre as raízes de {ia.notacao_exibicao(expressao)} = 0."
+        base = ((modelo and modelo["contexto_base"]) or "").strip().rstrip(".:")
+        contexto = f"{base}: e{pergunta}" if base else f"E{pergunta}"
+    return gerada, contexto, expressao
+
+
+async def pre_aquecer(aluno_id: str, habilidade: str) -> None:
+    """Começa a escrever a 1ª questão com o Devin assim que o aluno entra (cadastro ou login),
+    para o /questao já encontrar o texto pronto. Roda em segundo plano; erro não afeta o aluno."""
+    try:
+        with psycopg.connect(config.DATABASE_URL, row_factory=dict_row, connect_timeout=3) as conn:
+            repo = Repo(conn)
+            aluno = await run_in_threadpool(_aluno, repo, aluno_id)
+            _, contexto, expressao = await _contexto_da_questao(repo, aluno, habilidade)
+        historico = _memoria(aluno)
+        preparo.agendar_preparo(
+            aluno_id, _gostos(historico), habilidade, contexto_base=contexto, expressao=expressao, memoria=historico,
+        )
+    except Exception:
+        log.warning("pré-aquecimento da questão falhou; o /questao gera na hora")
+
+
+@router.post("/questao", response_model=QuestaoOut, response_model_exclude_none=True)
+async def questao(dados: QuestaoIn, repo: Repo = Depends(get_repo, scope="function")):
+    """Gera e persiste a questão antes de devolver somente seus campos públicos.
+    O enunciado é escrito pelo Devin com o gosto do aluno: se ainda não está pronto, espera até
+    PREPARO_ESPERA s; passou disso, usa o texto pronto e o do Devin fica para a próxima."""
+    habilidade = dados.habilidade_id
+    aluno = await run_in_threadpool(_aluno, repo, dados.aluno_id)
+    gerada, contexto, expressao = await _contexto_da_questao(repo, aluno, habilidade)
 
     historico = _memoria(aluno)
     gostos = _gostos(historico)
     enunciado = preparo.obter_preparado(
         aluno["id"], habilidade, "enunciado", contexto_base=contexto, expressao=expressao,
     )
-    falta_preparo = not isinstance(enunciado, str)
-    if falta_preparo:
+    if not isinstance(enunciado, str):
+        preparo.agendar_preparo(
+            aluno["id"], gostos, habilidade, contexto_base=contexto, expressao=expressao, memoria=historico,
+        )
+        await preparo.aguardar_preparo(aluno["id"], habilidade, config.PREPARO_ESPERA)
+        enunciado = preparo.obter_preparado(
+            aluno["id"], habilidade, "enunciado", contexto_base=contexto, expressao=expressao,
+        )
+    if not isinstance(enunciado, str):
         enunciado = ia.contextualizar_fallback(contexto, expressao, gostos)
 
     revisao = await run_in_threadpool(repo.ultima_revisao, aluno["id"])
@@ -126,11 +157,6 @@ async def questao(dados: QuestaoIn, repo: Repo = Depends(get_repo, scope="functi
         "origem_id": revisao["origem_id"] if revisao else None,
         "lacuna_revisada": revisao["lacuna_revisada"] if revisao else None,
     })
-    if falta_preparo:
-        preparo.agendar_preparo(
-            aluno["id"], gostos, habilidade, contexto_base=contexto, expressao=expressao, memoria=historico,
-        )
-
     return QuestaoOut(
         questao_id=questao_id, habilidade_id=habilidade, enunciado=enunciado,
         expressao=expressao, titulo=CONTEUDOS[habilidade].titulo,

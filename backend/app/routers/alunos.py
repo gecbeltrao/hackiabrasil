@@ -1,9 +1,10 @@
 import re
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from starlette.concurrency import run_in_threadpool
 
 from app.db import Repo, get_repo
+from app.routers import questoes as rotas_questoes
 from app.schemas import AlunoDetalhe, AtividadeDoAluno, EntrarIn, EntrarOut, HabilidadeDoAluno, TurmaDoAluno
 from app.services.painel import memoria_de, prerequisitos_do_assunto, resumo_do_aluno
 from app.services.questoes import CONTEUDOS
@@ -29,7 +30,7 @@ def _nao_encontrada(codigo: str) -> HTTPException:
 
 
 @router.post("/entrar", response_model=EntrarOut)
-def entrar(dados: EntrarIn, repo: Repo = Depends(get_repo)):
+def entrar(dados: EntrarIn, tarefas: BackgroundTasks, repo: Repo = Depends(get_repo)):
     """Tela Gostos. Código da turma + apelido + gostos; código vazio = modo livre.
     Grava só apelido, gostos e turma (alunos menores de idade)."""
     codigo = normalizar_codigo(dados.codigo_turma)
@@ -42,6 +43,8 @@ def entrar(dados: EntrarIn, repo: Repo = Depends(get_repo)):
             raise _nao_encontrada(codigo)
 
     aluno_id = repo.criar_aluno(dados.apelido, list(dados.gostos), turma["id"] if turma else None)
+    if turma:  # assunto conhecido: o Devin já começa a escrever a 1ª questão
+        tarefas.add_task(rotas_questoes.pre_aquecer, aluno_id, turma["assunto"])
     return EntrarOut(
         aluno_id=aluno_id,
         turma_id=turma["id"] if turma else None,

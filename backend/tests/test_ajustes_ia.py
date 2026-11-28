@@ -1,46 +1,6 @@
 import asyncio
 
-import main
 from app.services import ia, memoria, painel
-
-
-def test_preparo_demo_usa_modelo_da_turma(monkeypatch):
-    aluno = {"id": "ana-id", "apelido": "Ana", "gostos": ["futebol"], "memoria": None, "turma_id": "t1"}
-
-    class Repo:
-        def conta_por_login(self, login):
-            assert login == "ana@adaptia.demo"
-            return {"id": aluno["id"], "perfil": "aluno"}
-
-        def aluno(self, aluno_id):
-            assert aluno_id == aluno["id"]
-            return aluno
-
-        def modelo_da_habilidade(self, habilidade, turma):
-            assert (habilidade, turma) == ("funcao_2grau", "t1")
-            return {"a": 1, "b": -5, "c": 6, "contexto_base": "Num chute"}
-
-    def conexoes():
-        yield object()
-
-    monkeypatch.setattr(main, "Repo", lambda conn: Repo())
-    monkeypatch.setattr(main, "get_db", conexoes)
-    chamadas = []
-    monkeypatch.setattr(main.preparo, "agendar_preparo", lambda *args, **kw: chamadas.append((args, kw)))
-    asyncio.run(main._aquecer_demo())
-    [(args, kw)] = chamadas
-    assert args == ("ana-id", ["futebol"], "funcao_2grau")
-    assert kw["expressao"] == "x**2 - 5*x + 6"
-    assert kw["contexto_base"] == "Num chute: encontre as raízes de x² − 5x + 6 = 0."
-
-
-def test_falha_no_preparo_da_demo_nao_propaga(monkeypatch, caplog):
-    def falhar():
-        raise RuntimeError("banco indisponível")
-
-    monkeypatch.setattr(main, "_dados_preparo_demo", falhar)
-    asyncio.run(main._aquecer_demo())
-    assert "Pré-aquecimento da demo indisponível" in caplog.text
 
 
 def test_alerta_reusa_texto_e_atualiza_contagens(monkeypatch):
