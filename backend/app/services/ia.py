@@ -1,10 +1,10 @@
 """Onde a IA entra (ver escopo). Cada função chama o Devin (services/devin.py).
 TODO: implementar prompts e fallbacks."""
 
-from app.schemas import Prerequisito
+from app.schemas import Habilidade
 
 
-async def gerar_prerequisitos(tema: str) -> list[Prerequisito]:
+async def gerar_prerequisitos(tema: str) -> list[Habilidade]:
     """1. Mapa de pré-requisitos de um assunto (modo livre)."""
     raise NotImplementedError
 
@@ -19,7 +19,7 @@ async def diagnosticar(resolucao: str) -> str:
     raise NotImplementedError
 
 
-async def explicar(prerequisito_id: str, gostos: list[str]) -> str:
+async def explicar(lacuna: str, gostos: list[str]) -> str:
     """4. Teoria curta, fórmula, exemplo e nova questão do pré-requisito."""
     raise NotImplementedError
 

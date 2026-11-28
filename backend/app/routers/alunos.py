@@ -1,17 +1,19 @@
 from fastapi import APIRouter, HTTPException
 
-from app.schemas import Aluno, AlunoIn
+from app import mocks
+from app.schemas import EntrarIn, EntrarOut
 
-router = APIRouter(prefix="/alunos", tags=["alunos"])
-
-
-@router.post("", response_model=Aluno)
-async def criar_aluno(dados: AlunoIn):
-    """Modo livre: aluno sem turma."""
-    raise HTTPException(501, "TODO")
+router = APIRouter(tags=["alunos"])
 
 
-@router.get("/{aluno_id}")
+@router.post("/entrar", response_model=EntrarOut)
+async def entrar(dados: EntrarIn):
+    """Tela Gostos. Código da turma + apelido + gostos; código vazio = modo livre.
+    TODO(#11): buscar a turma pelo código e gravar o aluno (só apelido e gostos)."""
+    return mocks.entrar(dados)
+
+
+@router.get("/aluno/{aluno_id}")
 async def detalhe(aluno_id: str):
-    """Detalhe para o painel: dominados, com dificuldade, taxa de acerto."""
-    raise HTTPException(501, "TODO")
+    """Detalhe do aluno no painel (rota menor, #15)."""
+    raise HTTPException(501, "TODO(#15)")
