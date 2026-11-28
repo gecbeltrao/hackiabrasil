@@ -45,7 +45,7 @@ export function TelaIdentificacao({
       <Etiqueta tom="cinza">● Personalização</Etiqueta>
       <Titulo>Quem é você?</Titulo>
       <Subtitulo>Como você quer ser chamado nas atividades?</Subtitulo>
-      <Campo rotulo="Seu nome ou apelido" icone="badge" placeholder="Ex.: Ana" value={apelido} onChangeText={setApelido} autoFocus />
+      <Campo rotulo="Seu nome ou apelido" icone="badge" placeholder="Ex.: Ana" value={apelido} onChangeText={setApelido} maxLength={40} autoFocus />
       <Cartao tom="suave">
         <View style={{ flexDirection: 'row', gap: 16 }}>
           <Bolha icone="verified-user" tamanho={44} />
@@ -123,10 +123,14 @@ export function TelaTurma({
   onVoltar,
   onEntrar,
   carregando,
+  erro,
+  onEditar,
 }: {
   onVoltar: () => void;
   onEntrar: (codigo: string) => void;
   carregando: boolean;
+  erro?: string | null;
+  onEditar?: () => void;
 }) {
   const [codigo, setCodigo] = useState('');
   return (
@@ -153,8 +157,12 @@ export function TelaTurma({
           placeholder="MAT10A"
           autoCapitalize="characters"
           value={codigo}
-          onChangeText={(t) => setCodigo(t.toUpperCase())}
+          onChangeText={(t) => {
+            setCodigo(t.toUpperCase());
+            onEditar?.();
+          }}
         />
+        {erro ? <Corpo style={{ color: cor.erro, fontSize: 15 }}>{erro}</Corpo> : null}
       </Cartao>
       <Cartao tom="suave">
         <View style={{ flexDirection: 'row', gap: 16 }}>
