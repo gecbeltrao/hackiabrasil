@@ -3,7 +3,8 @@ import re
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.db import Repo, get_repo
-from app.schemas import EntrarIn, EntrarOut
+from app.schemas import AlunoDetalhe, EntrarIn, EntrarOut
+from app.services.memoria import MemoriaAluno
 
 router = APIRouter(tags=["alunos"])
 
@@ -44,7 +45,28 @@ def entrar(dados: EntrarIn, repo: Repo = Depends(get_repo)):
     )
 
 
-@router.get("/aluno/{aluno_id}")
-async def detalhe(aluno_id: str):
-    """Detalhe do aluno no painel (rota menor, #15)."""
-    raise HTTPException(501, "TODO(#15)")
+@router.get("/aluno/{aluno_id}", response_model=AlunoDetalhe)
+def detalhe(aluno_id: str, repo: Repo = Depends(get_repo)):
+    """Detalhe do aluno no painel: status por habilidade (memória) e números das respostas."""
+    aluno = repo.detalhe_aluno(aluno_id)
+    if aluno is None:
+        raise HTTPException(404, f"Aluno '{aluno_id}' não encontrado")
+    historico = MemoriaAluno.model_validate(aluno["memoria"]) if aluno["memoria"] else None
+    habilidades = historico.habilidades if historico else {}
+    lacunas = historico.lacunas if historico else {}
+
+    def com_status(status: str) -> list[str]:
+        return sorted(h for h, estado in habilidades.items() if estado.status == status)
+
+    feitas = aluno["questoes_feitas"]
+    return AlunoDetalhe(
+        id=aluno["id"],
+        apelido=aluno["apelido"],
+        turma_id=aluno["turma_id"],
+        dominados=com_status("domina"),
+        com_dificuldade=com_status("travado"),
+        aprendendo=com_status("aprendendo"),
+        lacunas_abertas=sorted(l for l, estado in lacunas.items() if not estado.resolvida),
+        questoes_feitas=feitas,
+        taxa_acerto=round(aluno["acertos"] / feitas, 2) if feitas else 0.0,
+    )
