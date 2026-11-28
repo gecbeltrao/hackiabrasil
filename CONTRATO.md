@@ -19,7 +19,7 @@ Tudo em JSON, IDs são strings, backend em `http://localhost:8000`.
 ### 1. `POST /entrar` — tela **Gostos**
 ```json
 // recebe
-{ "codigo_turma": "1A-2026", "apelido": "Ana", "gostos": ["futebol"] }
+{ "codigo_turma": "MAT10A", "apelido": "Ana", "gostos": ["futebol"] }
 // devolve
 { "aluno_id": "a1", "turma_id": "t1", "assunto": "funcao_2grau" }
 ```
@@ -120,7 +120,7 @@ O alerta aparece quando a mesma lacuna atinge **≥ 30% da turma**. A contagem �
 
 ---
 
-## Dados (formato; o armazenamento ainda não está definido)
+## Dados (Postgres no Docker: `docker-compose.yml` e `db/init/`)
 | tabela | colunas |
 |---|---|
 | `turmas` | id, codigo, nome, assunto |
