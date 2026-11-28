@@ -101,3 +101,82 @@ export function RetaInversao({ n = 8, largura = 360 }: { n?: number; largura?: n
     </Svg>
   );
 }
+
+// Quadro da explicação (lacuna sinal_menos_b): aparece em etapas, como alguém
+// explicando no quadro: b = −5 → risca o "−b = −5" → seta "oposto" → +5 → conta certa.
+// Sem coordenadas vindas da IA: só os números mudam.
+export function QuadroSinal({ etapa, b = -5, largura = 360 }: { etapa: number; b?: number; largura?: number }) {
+  const W = 360;
+  const H = 250;
+  const menosB = -b;
+  const nb = (v: number) => (v < 0 ? `−${-v}` : `+${v}`);
+  const s = (x: number) => (x < 0 ? `−${-x}` : `${x}`);
+  const formas = [
+    // 2: risco vermelho em cima do valor errado
+    etapa >= 2 && gerador.line(184, 100, 238, 90, { stroke: cor.erro, strokeWidth: 2.5, roughness: 1, seed: 11 }),
+    // 3: seta "oposto" do errado para o certo
+    etapa >= 3 &&
+      gerador.curve(
+        [
+          [222, 78],
+          [262, 40],
+          [300, 76],
+        ],
+        { stroke: cor.primaria, strokeWidth: 2.5, roughness: 0.9, seed: 13 },
+      ),
+    etapa >= 3 &&
+      gerador.linearPath(
+        [
+          [288, 70],
+          [301, 80],
+          [306, 64],
+        ],
+        { stroke: cor.primaria, strokeWidth: 2.5, roughness: 0.6, seed: 14 },
+      ),
+    // 4: sublinhado de marca-texto na conta certa
+    etapa >= 4 && gerador.line(40, 214, 320, 214, { stroke: cor.marcaTexto, strokeWidth: 10, roughness: 1.5, seed: 15 }),
+  ].filter(Boolean) as Forma[];
+  return (
+    <Svg width={largura} height={(largura / W) * H} viewBox={`0 0 ${W} ${H}`}>
+      <Rabisco formas={formas} />
+      {etapa >= 1 ? (
+        <SvgText fontFamily="Kalam_400Regular" x={180} y={34} fontSize={24} fill={cor.tinta} textAnchor="middle">
+          b = {s(b)}
+        </SvgText>
+      ) : null}
+      {etapa >= 1 ? (
+        <>
+          <SvgText fontFamily="Kalam_700Bold" x={176} y={106} fontSize={30} fill={cor.tinta} textAnchor="end">
+            −b =
+          </SvgText>
+          <SvgText fontFamily="Kalam_700Bold" x={190} y={106} fontSize={30} fill={etapa >= 2 ? cor.erro : cor.tinta}>
+            {s(b)}
+          </SvgText>
+        </>
+      ) : null}
+      {etapa >= 2 ? (
+        <SvgText fontFamily="Inter_500Medium" x={212} y={136} fontSize={13} fill={cor.erro} textAnchor="middle">
+          você escreveu
+        </SvgText>
+      ) : null}
+      {etapa >= 3 ? (
+        <>
+          <SvgText fontFamily="Inter_500Medium" x={262} y={34} fontSize={13} fill={cor.primaria} textAnchor="middle">
+            oposto
+          </SvgText>
+          <SvgText fontFamily="Kalam_700Bold" x={302} y={110} fontSize={34} fill={cor.primaria} textAnchor="middle">
+            {nb(menosB)}
+          </SvgText>
+          <SvgText fontFamily="Kalam_400Regular" x={180} y={166} fontSize={20} fill={cor.texto2} textAnchor="middle">
+            −({s(b)}) = {nb(menosB)}
+          </SvgText>
+        </>
+      ) : null}
+      {etapa >= 4 ? (
+        <SvgText fontFamily="Kalam_700Bold" x={180} y={208} fontSize={24} fill={cor.tinta} textAnchor="middle">
+          t = ({menosB} ± 1) / 2 → 3 ou 2
+        </SvgText>
+      ) : null}
+    </Svg>
+  );
+}
