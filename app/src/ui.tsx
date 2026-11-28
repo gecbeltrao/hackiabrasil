@@ -408,11 +408,29 @@ export function Chip({
 }
 
 export function Campo({ rotulo, icone, ...props }: TextInputProps & { rotulo: string; icone?: Icone }) {
+  // Na web o navegador desenha um contorno retangular ao focar o campo;
+  // escondemos esse e mostramos o foco no próprio traço (caneta azul, mais grosso).
+  const [foco, setFoco] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       {rotulo ? <Text style={s.campoRotulo}>{rotulo}</Text> : null}
-      <Rabiscado style={s.campo} traco={{ fundo: cor.branco, contorno: cor.tinta, espessura: 1.4, semente: 12 }}>
-        <TextInput placeholderTextColor={cor.texto2} style={s.campoInput} {...props} />
+      <Rabiscado
+        style={s.campo}
+        traco={{ fundo: cor.branco, contorno: foco ? cor.primaria : cor.tinta, espessura: foco ? 2.6 : 1.4, semente: 12 }}
+      >
+        <TextInput
+          placeholderTextColor={cor.texto2}
+          style={s.campoInput}
+          {...props}
+          onFocus={(e) => {
+            setFoco(true);
+            props.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFoco(false);
+            props.onBlur?.(e);
+          }}
+        />
         {icone ? <MaterialIcons name={icone} size={22} color={cor.texto2} /> : null}
       </Rabiscado>
     </View>
@@ -475,5 +493,12 @@ const s = StyleSheet.create({
 
   campoRotulo: { fontFamily: fonte.mao, fontSize: 18, color: cor.texto2, marginLeft: 4 },
   campo: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, minHeight: 58 },
-  campoInput: { flex: 1, fontFamily: fonte.mao, fontSize: 20, color: cor.primaria, paddingVertical: 12 },
+  campoInput: {
+    flex: 1,
+    fontFamily: fonte.mao,
+    fontSize: 20,
+    color: cor.primaria,
+    paddingVertical: 12,
+    outlineStyle: 'none', // só tem efeito na web
+  } as object,
 });
