@@ -56,7 +56,7 @@ export function TelaBoasVindas() {
       </View>
       <Titulo>Aprenda no seu ritmo, a partir do que você ama.</Titulo>
       <Subtitulo>Uma plataforma que entende onde você trava e conecta os assuntos ao seu dia a dia.</Subtitulo>
-      <View style={{ flexDirection: 'row', gap: 14, marginTop: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 8 }}>
         <PostIt cor="amarelo" inclinacao={-2.5} icone="psychology" titulo="Diagnóstico de raciocínio">
           Descobrimos a raiz da sua dúvida, não só se a resposta está certa.
         </PostIt>

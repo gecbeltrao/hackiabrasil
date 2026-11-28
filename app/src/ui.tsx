@@ -539,15 +539,15 @@ export function PostIt({
 }) {
   const c = POSTIT[tom];
   return (
-    <View style={{ flex: 1, paddingTop: 10, transform: [{ rotate: `${inclinacao}deg` }] }}>
+    <View style={{ flex: 1, minWidth: 148, paddingTop: 10, transform: [{ rotate: `${inclinacao}deg` }] }}>
       <View
         style={{
           flex: 1,
           backgroundColor: c.fundo,
           padding: 16,
           paddingTop: 22,
+          paddingBottom: 24,
           gap: 6,
-          borderBottomRightRadius: 18,
           boxShadow: '2px 6px 10px rgba(27, 31, 59, 0.18)',
         }}
       >
@@ -558,30 +558,25 @@ export function PostIt({
         ) : null}
         <Text style={{ fontFamily: fonte.titulo, fontSize: 19, lineHeight: 23, color: cor.tinta }}>{titulo}</Text>
         <Text style={{ fontFamily: fonte.mao, fontSize: 16, lineHeight: 21, color: cor.tinta }}>{children}</Text>
-        {/* canto dobrado */}
-        <View
-          style={{
-            position: 'absolute',
-            right: 0,
-            bottom: 0,
-            width: 18,
-            height: 18,
-            backgroundColor: c.dobra,
-            borderTopLeftRadius: 18,
-          }}
-        />
+        {/* canto dobrado: a ponta some (cor do papel do caderno) e a aba virada aparece */}
+        <Svg width={20} height={20} pointerEvents="none" style={{ position: 'absolute', right: 0, bottom: 0 }}>
+          <Path d="M20 0 L20 20 L0 20 Z" fill={cor.fundo} />
+          <Path d="M20 0 L0 20 L0 0 Z" fill={c.dobra} />
+        </Svg>
       </View>
       {/* fita adesiva */}
       <View
+        pointerEvents="none"
         style={{
           position: 'absolute',
           top: 0,
           alignSelf: 'center',
           width: 64,
           height: 20,
-          backgroundColor: 'rgba(255, 255, 255, 0.6)',
+          backgroundColor: 'rgba(248, 241, 218, 0.78)',
           borderWidth: 1,
-          borderColor: 'rgba(27, 31, 59, 0.08)',
+          borderColor: 'rgba(27, 31, 59, 0.14)',
+          boxShadow: '0px 1px 2px rgba(27, 31, 59, 0.10)',
           transform: [{ rotate: `${-inclinacao * 2}deg` }],
         }}
       />
