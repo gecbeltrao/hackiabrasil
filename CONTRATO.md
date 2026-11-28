@@ -38,11 +38,17 @@ Tudo em JSON, IDs são strings, backend em `http://localhost:8000`.
   "alternativas": [
     { "id": "A", "texto": "x = 2 e x = 3" },
     { "id": "B", "texto": "x = −2 e x = −3" },
-    { "id": "C", "texto": "x = 1 e x = 6" },
-    { "id": "D", "texto": "x = −1 e x = −6" }
+    { "id": "C", "texto": "x = −1 e x = 6" },
+    { "id": "D", "texto": "x = 4,5 e x = 5,5" }
   ]
 }
 ```
+
+No exemplo, cada alternativa errada sai de um dos 3 erros (tabela da Rota 3):
+- B `sinal_menos_b`: (−5 ± 1) / 2 → −2 e −3
+- C `delta_sinal`: Δ = 25 + 24 = 49 → (5 ± 7) / 2 → −1 e 6
+- D `divide_so_raiz`: 5 ± 1/2 → 4,5 e 5,5
+
 Como o backend monta a questão:
 1. Pega um **modelo de questão** (conteúdo / professora), por exemplo `a=1, b=-5, c=6`.
 2. O SymPy calcula a resposta certa e cada alternativa errada, aplicando o erro dela (por exemplo, usar −b = −5).
