@@ -45,7 +45,7 @@ export function TelaIdentificacao({
       <Etiqueta tom="cinza">● Personalização</Etiqueta>
       <Titulo>Quem é você?</Titulo>
       <Subtitulo>Como você quer ser chamado nas atividades?</Subtitulo>
-      <Campo rotulo="Seu nome ou apelido" icone="badge" placeholder="Ex.: Ana" value={apelido} onChangeText={setApelido} autoFocus />
+      <Campo rotulo="Seu nome ou apelido" icone="badge" placeholder="Ex.: Ana" value={apelido} onChangeText={setApelido} maxLength={40} autoFocus />
       <Cartao tom="suave">
         <View style={{ flexDirection: 'row', gap: 16 }}>
           <Bolha icone="verified-user" tamanho={44} />

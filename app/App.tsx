@@ -77,8 +77,9 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
       try {
         a = await api.entrar({ codigo_turma: codigo, apelido, gostos });
       } catch (e) {
-        if (e instanceof ErroApi && (e.status === 404 || e.status === 422)) {
-          setErroTurma(e.status === 404 && e.detalhe ? e.detalhe : 'Código inválido. Confira com a professora.');
+        // 404 só vem de código de turma que não existe; o resto vai para a tela de erro.
+        if (e instanceof ErroApi && e.status === 404) {
+          setErroTurma(e.detalhe ?? 'Turma não encontrada. Confira o código com a professora.');
           return;
         }
         throw e;
