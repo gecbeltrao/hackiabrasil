@@ -1,55 +1,92 @@
-# hackiabrasil — Plataforma de Ensino Adaptativo
+# AdaptIA — HackIA Brasil
 
-HackIA Brasil · Track Educação. O contrato entre front e back está em `CONTRATO.md`.
-
-## Stack
-
-- **Front** (`app/`): React Native + TypeScript com Expo (celular + web para o telão), react-native-svg e rough.js.
-- **Back** (`backend/`): FastAPI + Pydantic + SymPy + API do Devin.
-- **Banco** (`supabase/`): Supabase (Postgres), sem autenticação na demo.
-
-## Estrutura
+Plataforma de ensino adaptativo: descobre o pré-requisito que falta ao aluno,
+revisa a base com os gostos dele e avisa o professor sobre a turma.
 
 ```
-app/App.tsx             navegação entre as telas do aluno
-app/src/telas.tsx       telas do aluno (identificação, interesses, turma, questão, diagnóstico, explicação, superada, retorno)
-app/src/api.ts          cliente do backend + tipos do contrato (USE_MOCK liga o mock)
-app/src/desenhos.tsx    desenhos rough.js por lacuna
-
-backend/main.py         app FastAPI
-backend/app/routers/    rotas do CONTRATO.md (/entrar, /questao, /responder, /turma/{id}/painel)
-backend/app/mocks.py    respostas falsas do caso da Ana, até a lógica real ficar pronta
-backend/app/services/   matematica (SymPy), ia (funções da IA), devin (cliente API v3)
-backend/app/schemas.py  modelos Pydantic
-backend/app/db.py       cliente Supabase
-
-supabase/migrations/    schema do banco
+app/       Expo (React Native + TypeScript), Expo Router em app/src/app
+backend/   FastAPI
+docs/      Identidade visual (DESIGN.md)
+CONTRATO.md  Rotas e formatos combinados entre app e backend
 ```
 
-## Rodando
+## Rodar o app
 
-Backend:
+Requisitos: Node 20+.
 
-```powershell
-cd backend
-python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-copy .env.example .env
-.venv\Scripts\uvicorn main:app --reload
-```
-
-Documentação da API: http://localhost:8000/docs
-
-Testes: `.venv\Scripts\pip install -r requirements-dev.txt` e `.venv\Scripts\pytest`
-
-App:
-
-```powershell
+```bash
 cd app
 npm install
 npx expo start
 ```
 
-No Expo, aperte `w` para abrir a versão web (telão) ou leia o QR code com o Expo Go no celular. Para usar o backend real, ponha `USE_MOCK = false` em `app/src/api.ts`; no celular, `API_URL` precisa apontar para o IP da máquina, não para `localhost`.
+No terminal do Expo:
+- `w` abre no navegador (http://localhost:8081)
+- escaneie o QR code com o **Expo Go** no celular (mesma rede Wi-Fi)
+- `a` abre no emulador Android, `i` no simulador iOS (macOS)
+
+Se o celular não conectar pela rede (Wi-Fi com isolamento de clientes, hotspot
+só IPv6), use o túnel: `npm run start:tunnel`. O Expo Go precisa estar logado
+na mesma conta do `npx expo login`.
+
+Telas (rotas):
+
+| Rota | Tela |
+|---|---|
+| `/` · `/perfil` | Boas-vindas · escolha aluno/professora |
+| `/aluno` | Fluxo da demo: identificação → interesses → modo → turma ou assunto → ponto de partida → questão → diagnóstico → explicação → reforço → superada → volta |
+| `/aluno/inicio` · `trilha` · `atividades` · `progresso` | Abas do aluno |
+| `/aluno/assunto` · `notificacoes` · `configuracoes` | Modo livre (pré-requisitos), avisos, preferências |
+| `/professor` · `turma` · `alerta` · `diagnostico` | Turmas, painel da turma, alerta da IA, diagnóstico por pré-requisito |
+| `/professor/alunos` · `aluno/[id]` | Lista e detalhe do aluno |
+| `/professor/nova-turma` · `atividade` | Criar turma, anexar modelo de questão |
+
+Verificações antes de subir código:
+
+```bash
+npm run typecheck
+npm run lint
+```
+
+## Rodar o backend
+
+Requisitos: Python 3.11+.
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env   # preencha as chaves
+.venv/bin/uvicorn main:app --reload --port 8000
+```
+
+Teste: http://localhost:8000/health · documentação: http://localhost:8000/docs
+
+> No celular, `localhost` é o próprio celular: aponte o app para o IP da sua
+> máquina na rede (ex.: `http://192.168.0.10:8000`) e rode o uvicorn com `--host 0.0.0.0`.
+
+## Onde fica cada coisa no app
+
+- `App.tsx` + `src/telas.tsx`: fluxo da questão da Ana (montado na rota `/aluno`)
+- `src/api.ts`: cliente da API com mock do roteiro (`USE_MOCK`)
+- `src/theme.ts`, `src/ui.tsx`, `src/desenhos.tsx`: identidade de caderno (ver `docs/DESIGN.md`)
+- `src/ui-extra.tsx`: peças extras na mesma identidade (abas, linhas de lista, status)
+- `src/telas-aluno.tsx`, `src/telas-professor.tsx`: demais telas
+- `src/data/demo.ts`: dados fictícios das telas fora do fluxo (contagens derivadas)
+- `src/app/`: rotas (cada arquivo é uma tela)
+
+## Onde fica cada coisa no backend
+
+```
+backend/main.py         app FastAPI
+backend/app/routers/    rotas do CONTRATO.md (/entrar, /questao, /responder, /turma/{id}/painel)
+backend/app/mocks.py    respostas falsas do caso da Ana, até a lógica real ficar pronta
+backend/app/services/   matematica (SymPy), ia (funções da IA), devin (cliente API v3)
+backend/app/schemas.py  modelos Pydantic (espelham os tipos de app/src/api.ts)
+backend/app/db.py       cliente Supabase
+supabase/migrations/    schema do banco
+```
+
+Testes: `.venv/bin/pip install -r requirements-dev.txt` e `.venv/bin/pytest` (no Windows, `.venv\Scripts\...`).
 
 Banco: aplique `supabase/migrations/*.sql` no projeto Supabase (SQL Editor ou `supabase db push`).

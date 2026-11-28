@@ -1,7 +1,8 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import {
   ActivityIndicator,
+  LayoutChangeEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,14 +12,114 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import { cor, fonte, raio } from './theme';
+import Svg, { Defs, Path, Pattern, Rect } from 'react-native-svg';
+import { gerador, Rabisco } from './desenhos';
+import { cor, fonte } from './theme';
 
 export type Icone = keyof typeof MaterialIcons.glyphMap;
 
-// Tela com rolagem, largura de celular centralizada (fica bem no telão).
+// ---------- Base: caixa com contorno desenhado à mão ----------
+
+type Traco = {
+  fundo?: string; // preenchimento sólido
+  marca?: string; // hachura de marca-texto por cima
+  contorno?: string;
+  espessura?: number;
+  forma?: 'caixa' | 'circulo';
+  semente?: number;
+};
+
+// View cujo fundo é um retângulo (ou círculo) rough.js do tamanho dela.
+// A semente fixa evita que o traço "trema" a cada render.
+export function Rabiscado({
+  children,
+  style,
+  traco,
+}: {
+  children?: ReactNode;
+  style?: ViewStyle | ViewStyle[];
+  traco: Traco;
+}) {
+  const [t, setT] = useState({ x: 0, y: 0, w: 0, h: 0 });
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { x, y, width, height } = e.nativeEvent.layout;
+    if (Math.abs(width - t.w) > 1 || Math.abs(height - t.h) > 1 || x !== t.x || y !== t.y)
+      setT({ x, y, w: width, h: height });
+  };
+  const { fundo, marca, contorno = cor.tinta, espessura = 1.6, forma = 'caixa', semente = 1 } = traco;
+  const formas = [];
+  if (t.w > 0) {
+    const m = 3;
+    if (forma === 'circulo') {
+      const d = Math.min(t.w, t.h) - m * 2;
+      if (fundo)
+        formas.push(gerador.circle(t.w / 2, t.h / 2, d, { fill: fundo, fillStyle: 'solid', stroke: 'none', seed: semente }));
+      if (marca)
+        formas.push(
+          gerador.circle(t.w / 2, t.h / 2, d, { fill: marca, fillStyle: 'hachure', hachureGap: 4, fillWeight: 2.5, stroke: 'none', seed: semente }),
+        );
+      formas.push(gerador.circle(t.w / 2, t.h / 2, d, { stroke: contorno, strokeWidth: espessura, roughness: 1.1, seed: semente }));
+    } else {
+      const r = [m, m, t.w - m * 2, t.h - m * 2] as const;
+      if (fundo) formas.push(gerador.rectangle(...r, { fill: fundo, fillStyle: 'solid', stroke: 'none', seed: semente }));
+      if (marca)
+        formas.push(
+          gerador.rectangle(...r, {
+            fill: marca,
+            fillStyle: 'hachure',
+            hachureAngle: -30,
+            hachureGap: 8,
+            fillWeight: 2.5,
+            stroke: 'none',
+            roughness: 1.4,
+            seed: semente,
+          }),
+        );
+      formas.push(gerador.rectangle(...r, { stroke: contorno, strokeWidth: espessura, roughness: 1.3, bowing: 1.2, seed: semente }));
+    }
+  }
+  // O conteúdo fica numa View posicionada com zIndex, senão (na web) o SVG
+  // absoluto do fundo pinta por cima de filhos que também são SVG.
+  const plano = StyleSheet.flatten(style) ?? {};
+  return (
+    <View style={{ alignSelf: plano.alignSelf, flex: plano.flex }}>
+      {t.w > 0 ? (
+        <Svg
+          style={{ position: 'absolute', left: t.x, top: t.y }}
+          width={t.w}
+          height={t.h}
+          pointerEvents="none"
+        >
+          <Rabisco formas={formas} />
+        </Svg>
+      ) : null}
+      <View style={[style, { position: 'relative', zIndex: 1 }]} onLayout={onLayout}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
+// Papel quadriculado de fundo.
+function Quadriculado() {
+  return (
+    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
+      <Defs>
+        <Pattern id="grade" width={24} height={24} patternUnits="userSpaceOnUse">
+          <Path d="M 24 0 L 0 0 0 24" fill="none" stroke={cor.grade} strokeWidth={1} />
+        </Pattern>
+      </Defs>
+      <Rect width="100%" height="100%" fill="url(#grade)" />
+    </Svg>
+  );
+}
+
+// ---------- Estrutura de tela ----------
+
 export function Tela({ children, rodape }: { children: ReactNode; rodape?: ReactNode }) {
   return (
     <View style={s.raiz}>
+      <Quadriculado />
       <ScrollView contentContainerStyle={s.rolagem}>
         <View style={s.coluna}>{children}</View>
       </ScrollView>
@@ -46,8 +147,10 @@ export function Topo({
     <View style={s.topo}>
       <View style={s.topoLado}>
         {esquerda ? (
-          <Pressable onPress={onEsquerda} style={s.topoBotao} hitSlop={8}>
-            <MaterialIcons name={esquerda} size={24} color={cor.tinta} />
+          <Pressable onPress={onEsquerda} hitSlop={8} accessibilityLabel={esquerda === 'close' ? 'Fechar' : 'Voltar'}>
+            <Rabiscado style={s.topoBotao} traco={{ forma: 'circulo', fundo: cor.branco, semente: 4 }}>
+              <MaterialIcons name={esquerda} size={22} color={cor.tinta} />
+            </Rabiscado>
           </Pressable>
         ) : null}
       </View>
@@ -59,29 +162,58 @@ export function Topo({
   );
 }
 
+// Progresso como traço de caneta sobre uma linha a lápis.
 export function Progresso({ valor, passos }: { valor: number; passos?: number }) {
-  if (passos) {
-    return (
-      <View style={s.passos}>
-        {Array.from({ length: passos }).map((_, i) => (
-          <View key={i} style={[s.passo, i < valor && { backgroundColor: cor.primaria }]} />
-        ))}
-      </View>
-    );
-  }
+  const [w, setW] = useState(0);
+  const frac = passos ? valor / passos : valor;
+  const formas =
+    w > 0
+      ? [
+          gerador.line(2, 6, w - 2, 6, { stroke: cor.borda, strokeWidth: 2, roughness: 0.8, seed: 2 }),
+          ...(frac > 0
+            ? [gerador.line(2, 6, Math.max(8, (w - 2) * frac), 6, { stroke: cor.primaria, strokeWidth: 4, roughness: 1, seed: 3 })]
+            : []),
+        ]
+      : [];
   return (
-    <View style={s.barra}>
-      <View style={[s.barraCheia, { width: `${Math.round(valor * 100)}%` }]} />
+    <View style={{ height: 12 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      {w > 0 ? (
+        <Svg width={w} height={12}>
+          <Rabisco formas={formas} />
+        </Svg>
+      ) : null}
     </View>
   );
 }
 
-export const Sobretitulo = ({ children }: { children: ReactNode }) => (
-  <Text style={s.sobretitulo}>{children}</Text>
-);
-export const Titulo = ({ children, centro }: { children: ReactNode; centro?: boolean }) => (
-  <Text style={[s.titulo, centro && { textAlign: 'center' }]}>{children}</Text>
-);
+// ---------- Texto ----------
+
+export const Sobretitulo = ({ children }: { children: ReactNode }) => <Text style={s.sobretitulo}>{children}</Text>;
+
+// Título em letra de mão com sublinhado rabiscado.
+export function Titulo({ children, centro }: { children: ReactNode; centro?: boolean }) {
+  return (
+    <View style={{ alignItems: centro ? 'center' : 'flex-start', gap: 2 }}>
+      <Text style={[s.titulo, centro && { textAlign: 'center' }]}>{children}</Text>
+      <Svg width={130} height={12}>
+        <Rabisco
+          formas={[
+            gerador.curve(
+              [
+                [4, 8],
+                [40, 4],
+                [80, 7],
+                [126, 3],
+              ],
+              { stroke: cor.marcaTexto, strokeWidth: 5, roughness: 1.2, seed: 9 },
+            ),
+          ]}
+        />
+      </Svg>
+    </View>
+  );
+}
+
 export const Subtitulo = ({ children, centro }: { children: ReactNode; centro?: boolean }) => (
   <Text style={[s.subtitulo, centro && { textAlign: 'center' }]}>{children}</Text>
 );
@@ -90,8 +222,17 @@ export const Corpo = ({ children, style }: { children: ReactNode; style?: object
   <Text style={[s.corpo, style]}>{children}</Text>
 );
 export const Mono = ({ children, grande }: { children: ReactNode; grande?: boolean }) => (
-  <Text style={[s.mono, grande && { fontSize: 22 }]}>{children}</Text>
+  <Text style={[s.mono, grande && { fontSize: 26 }]}>{children}</Text>
 );
+
+// ---------- Blocos ----------
+
+const TONS = {
+  destaque: { fundo: cor.destaque, marca: cor.marcaTexto }, // marca-texto
+  suave: { fundo: cor.branco }, // folha branca
+  cinza: { fundo: cor.cinza }, // papel envelhecido
+  branco: { fundo: cor.branco },
+};
 
 export function Cartao({
   children,
@@ -102,33 +243,44 @@ export function Cartao({
   tom?: 'destaque' | 'suave' | 'cinza' | 'branco';
   style?: ViewStyle;
 }) {
-  const fundo = { destaque: cor.destaque, suave: cor.suave, cinza: cor.cinza, branco: cor.branco }[tom];
-  return <View style={[s.cartao, { backgroundColor: fundo }, style]}>{children}</View>;
+  const t = TONS[tom];
+  return (
+    <Rabiscado style={[s.cartao, style ?? {}]} traco={{ fundo: t.fundo, marca: 'marca' in t ? t.marca : undefined, semente: 11 }}>
+      {children}
+    </Rabiscado>
+  );
 }
 
 export function Bolha({ icone, tamanho = 52 }: { icone: Icone; tamanho?: number }) {
   return (
-    <View style={[s.bolha, { width: tamanho, height: tamanho }]}>
-      <MaterialIcons name={icone} size={tamanho * 0.5} color={cor.tinta} />
-    </View>
+    <Rabiscado
+      style={{ width: tamanho, height: tamanho, alignItems: 'center', justifyContent: 'center' }}
+      traco={{ forma: 'circulo', fundo: cor.branco, semente: 5 }}
+    >
+      <MaterialIcons name={icone} size={tamanho * 0.48} color={cor.primaria} />
+    </Rabiscado>
   );
 }
 
 export function Caixinha({ children }: { children: ReactNode }) {
-  return <View style={s.caixinha}>{children}</View>;
+  return (
+    <Rabiscado style={s.caixinha} traco={{ fundo: cor.branco, contorno: cor.borda, espessura: 1.2, semente: 6 }}>
+      {children}
+    </Rabiscado>
+  );
 }
 
 export function Etiqueta({ children, tom = 'branco' }: { children: ReactNode; tom?: 'branco' | 'erro' | 'cinza' }) {
-  const estilo =
-    tom === 'erro'
-      ? { backgroundColor: cor.erroFundo, color: cor.erro }
-      : tom === 'cinza'
-        ? { backgroundColor: cor.cinza, color: cor.texto2 }
-        : { backgroundColor: cor.branco, color: cor.primaria };
+  const c = tom === 'erro' ? cor.erro : tom === 'cinza' ? cor.texto2 : cor.primaria;
+  const fundo = tom === 'erro' ? cor.erroFundo : cor.destaque;
   return (
-    <Text style={[s.etiqueta, { backgroundColor: estilo.backgroundColor, color: estilo.color }]}>{children}</Text>
+    <View style={[s.etiqueta, { backgroundColor: fundo }]}>
+      <Text style={[s.etiquetaTexto, { color: c }]}>{children}</Text>
+    </View>
   );
 }
+
+// ---------- Botões ----------
 
 export function BotaoPrimario({
   children,
@@ -145,15 +297,17 @@ export function BotaoPrimario({
 }) {
   const off = desabilitado || carregando;
   return (
-    <Pressable onPress={onPress} disabled={off} style={[s.botao, off && { opacity: 0.45 }]}>
-      {carregando ? (
-        <ActivityIndicator color={cor.branco} />
-      ) : (
-        <>
-          <Text style={s.botaoTexto}>{children}</Text>
-          {seta ? <MaterialIcons name="arrow-forward" size={22} color={cor.branco} /> : null}
-        </>
-      )}
+    <Pressable onPress={onPress} disabled={off} style={off && { opacity: 0.45 }}>
+      <Rabiscado style={s.botao} traco={{ fundo: cor.primaria, contorno: cor.tinta, espessura: 2, semente: 8 }}>
+        {carregando ? (
+          <ActivityIndicator color={cor.branco} />
+        ) : (
+          <>
+            <Text style={s.botaoTexto}>{children}</Text>
+            {seta ? <MaterialIcons name="arrow-forward" size={22} color={cor.branco} /> : null}
+          </>
+        )}
+      </Rabiscado>
     </Pressable>
   );
 }
@@ -161,11 +315,13 @@ export function BotaoPrimario({
 export function BotaoTexto({ children, onPress, azul }: { children: ReactNode; onPress: () => void; azul?: boolean }) {
   return (
     <Pressable onPress={onPress} style={s.botaoTextoCaixa}>
-      <Text style={[s.botaoTextoTexto, azul && { color: cor.primaria }]}>{children}</Text>
+      <Text style={[s.botaoTextoTexto, azul && { color: cor.primaria, textDecorationLine: 'underline' }]}>{children}</Text>
     </Pressable>
   );
 }
 
+// Alternativa: a letra é circulada à caneta quando escolhida;
+// erro leva um X vermelho, acerto um visto verde.
 export function Alternativa({
   letra,
   texto,
@@ -179,27 +335,43 @@ export function Alternativa({
   estado?: 'certa' | 'errada';
   onPress: () => void;
 }) {
-  const escura = selecionada && estado !== 'errada';
+  const traco =
+    estado === 'errada' ? cor.erro : estado === 'certa' ? cor.certo : selecionada ? cor.primaria : cor.tinta;
   return (
-    <Pressable
-      onPress={onPress}
-      style={[
-        s.alt,
-        escura && { backgroundColor: cor.tinta },
-        estado === 'errada' && { backgroundColor: cor.erroFundo },
-      ]}
-    >
-      <View style={[s.altLetra, escura && { backgroundColor: cor.primaria }]}>
-        <Text style={[s.altLetraTexto, escura && { color: cor.branco }]}>{letra}</Text>
-      </View>
-      <Text style={[s.altTexto, escura && { color: cor.branco }, estado === 'errada' && { color: cor.erro }]}>
-        {texto}
-      </Text>
-      {selecionada ? (
-        <View style={[s.altCheck, estado === 'errada' && { backgroundColor: cor.erro }]}>
-          <MaterialIcons name={estado === 'errada' ? 'close' : 'check'} size={18} color={escura ? cor.tinta : cor.branco} />
-        </View>
-      ) : null}
+    <Pressable onPress={onPress}>
+      <Rabiscado
+        style={s.alt}
+        traco={{
+          fundo: estado === 'errada' ? cor.erroFundo : cor.branco,
+          marca: selecionada && !estado ? cor.destaque : undefined,
+          contorno: traco,
+          espessura: selecionada ? 2.6 : 1.4,
+          semente: letra.charCodeAt(0),
+        }}
+      >
+        <Rabiscado
+          style={s.altLetra}
+          traco={{
+            forma: 'circulo',
+            fundo: selecionada ? traco : cor.branco,
+            contorno: traco,
+            espessura: selecionada ? 2.4 : 1.4,
+            semente: letra.charCodeAt(0) + 3,
+          }}
+        >
+          <Text style={[s.altLetraTexto, selecionada && { color: cor.branco }]}>{letra}</Text>
+        </Rabiscado>
+        <Text style={[s.altTexto, estado === 'errada' && { color: cor.erro, textDecorationLine: 'line-through' }]}>
+          {texto}
+        </Text>
+        {selecionada ? (
+          <MaterialIcons
+            name={estado === 'errada' ? 'close' : 'check'}
+            size={30}
+            color={estado === 'errada' ? cor.erro : estado === 'certa' ? cor.certo : cor.primaria}
+          />
+        ) : null}
+      </Rabiscado>
     </Pressable>
   );
 }
@@ -216,22 +388,51 @@ export function Chip({
   onPress: () => void;
 }) {
   return (
-    <Pressable onPress={onPress} style={[s.chip, ativo && { backgroundColor: cor.tinta }]}>
-      <MaterialIcons name={icone} size={20} color={ativo ? cor.branco : cor.texto2} />
-      <Text style={[s.chipTexto, ativo && { color: cor.branco }]}>{texto}</Text>
-      {ativo ? <MaterialIcons name="check" size={18} color={cor.branco} /> : null}
+    <Pressable onPress={onPress}>
+      <Rabiscado
+        style={s.chip}
+        traco={{
+          fundo: ativo ? cor.destaque : cor.branco,
+          marca: ativo ? cor.marcaTexto : undefined,
+          contorno: ativo ? cor.tinta : cor.borda,
+          espessura: ativo ? 2 : 1.3,
+          semente: texto.length,
+        }}
+      >
+        <MaterialIcons name={icone} size={20} color={ativo ? cor.tinta : cor.texto2} />
+        <Text style={[s.chipTexto, ativo && { color: cor.tinta, fontFamily: fonte.textoForte }]}>{texto}</Text>
+        {ativo ? <MaterialIcons name="check" size={18} color={cor.primaria} /> : null}
+      </Rabiscado>
     </Pressable>
   );
 }
 
 export function Campo({ rotulo, icone, ...props }: TextInputProps & { rotulo: string; icone?: Icone }) {
+  // Na web o navegador desenha um contorno retangular ao focar o campo;
+  // escondemos esse e mostramos o foco no próprio traço (caneta azul, mais grosso).
+  const [foco, setFoco] = useState(false);
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: 6 }}>
       {rotulo ? <Text style={s.campoRotulo}>{rotulo}</Text> : null}
-      <View style={s.campo}>
-        <TextInput placeholderTextColor={cor.texto2} style={s.campoInput} {...props} />
+      <Rabiscado
+        style={s.campo}
+        traco={{ fundo: cor.branco, contorno: foco ? cor.primaria : cor.tinta, espessura: foco ? 2.6 : 1.4, semente: 12 }}
+      >
+        <TextInput
+          placeholderTextColor={cor.texto2}
+          style={s.campoInput}
+          {...props}
+          onFocus={(e) => {
+            setFoco(true);
+            props.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFoco(false);
+            props.onBlur?.(e);
+          }}
+        />
         {icone ? <MaterialIcons name={icone} size={22} color={cor.texto2} /> : null}
-      </View>
+      </Rabiscado>
     </View>
   );
 }
@@ -249,117 +450,55 @@ const s = StyleSheet.create({
   raiz: { flex: 1, backgroundColor: cor.fundo },
   rolagem: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 32 },
   coluna: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: 20 },
-  rodapeFundo: { backgroundColor: cor.fundo, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20 },
-  rodape: { gap: 4 },
+  rodapeFundo: {
+    backgroundColor: cor.fundo,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 20,
+    borderTopWidth: 1,
+    borderTopColor: cor.grade,
+  },
+  rodape: { gap: 2 },
 
   topo: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
   topoLado: { width: 56 },
-  topoBotao: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: cor.cinza,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  topoBotao: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
   topoCentro: { flex: 1, alignItems: 'center' },
-  topoTexto: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.texto2 },
+  topoTexto: { fontFamily: fonte.mao, fontSize: 18, color: cor.texto2 },
 
-  barra: { height: 6, borderRadius: 3, backgroundColor: cor.borda, overflow: 'hidden' },
-  barraCheia: { height: 6, backgroundColor: cor.primaria },
-  passos: { flexDirection: 'row', gap: 6 },
-  passo: { flex: 1, height: 6, borderRadius: 3, backgroundColor: cor.borda },
-
-  sobretitulo: { fontFamily: fonte.textoMedio, fontSize: 13, letterSpacing: 1, color: cor.texto2, textTransform: 'uppercase' },
-  titulo: { fontFamily: fonte.titulo, fontSize: 30, lineHeight: 38, letterSpacing: -0.6, color: cor.texto },
+  sobretitulo: { fontFamily: fonte.textoForte, fontSize: 12, letterSpacing: 1.2, color: cor.primaria, textTransform: 'uppercase' },
+  titulo: { fontFamily: fonte.titulo, fontSize: 36, lineHeight: 42, color: cor.tinta },
   subtitulo: { fontFamily: fonte.texto, fontSize: 16, lineHeight: 24, color: cor.texto2 },
-  rotulo: { fontFamily: fonte.textoMedio, fontSize: 12, letterSpacing: 1, color: cor.texto2, textTransform: 'uppercase' },
+  rotulo: { fontFamily: fonte.textoForte, fontSize: 12, letterSpacing: 1.2, color: cor.texto2, textTransform: 'uppercase' },
   corpo: { fontFamily: fonte.texto, fontSize: 16, lineHeight: 25, color: cor.texto },
-  mono: { fontFamily: fonte.mono, fontSize: 17, color: cor.texto },
+  mono: { fontFamily: fonte.mono, fontSize: 21, color: cor.primaria },
 
-  cartao: { borderRadius: raio.card, padding: 22, gap: 14 },
-  bolha: { borderRadius: 999, backgroundColor: cor.branco, alignItems: 'center', justifyContent: 'center' },
-  caixinha: {
-    backgroundColor: cor.branco,
-    borderRadius: 18,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  etiqueta: {
-    fontFamily: fonte.textoMedio,
-    fontSize: 13,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
-    overflow: 'hidden',
-    alignSelf: 'flex-start',
-  },
+  cartao: { padding: 22, gap: 14 },
+  caixinha: { paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
+  etiqueta: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, transform: [{ rotate: '-1.5deg' }] },
+  etiquetaTexto: { fontFamily: fonte.mao, fontSize: 15 },
 
-  botao: {
-    backgroundColor: cor.tinta,
-    borderRadius: raio.botao,
-    minHeight: 60,
-    paddingHorizontal: 24,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  botaoTexto: { fontFamily: fonte.tituloMedio, fontSize: 18, color: cor.branco },
-  botaoTextoCaixa: { paddingVertical: 14, alignItems: 'center' },
-  botaoTextoTexto: { fontFamily: fonte.textoMedio, fontSize: 16, color: cor.texto2 },
+  botao: { minHeight: 60, paddingHorizontal: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  botaoTexto: { fontFamily: fonte.titulo, fontSize: 22, color: cor.branco },
+  botaoTextoCaixa: { paddingVertical: 12, alignItems: 'center' },
+  botaoTextoTexto: { fontFamily: fonte.mao, fontSize: 18, color: cor.texto2 },
 
-  alt: {
-    backgroundColor: cor.cinza,
-    borderRadius: 24,
-    minHeight: 68,
-    paddingHorizontal: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-  },
-  altLetra: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: cor.branco,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  altLetraTexto: { fontFamily: fonte.textoForte, fontSize: 15, color: cor.texto },
-  altTexto: { flex: 1, fontFamily: fonte.textoMedio, fontSize: 18, letterSpacing: 0.5, color: cor.texto },
-  altCheck: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: cor.branco,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  alt: { minHeight: 68, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  altLetra: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  altLetraTexto: { fontFamily: fonte.titulo, fontSize: 19, color: cor.tinta },
+  altTexto: { flex: 1, fontFamily: fonte.mao, fontSize: 21, color: cor.tinta },
 
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: cor.cinza,
-    borderRadius: raio.chip,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-  },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 11 },
   chipTexto: { fontFamily: fonte.textoMedio, fontSize: 16, color: cor.texto2 },
 
-  campoRotulo: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.texto2, marginLeft: 4 },
-  campo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: cor.cinza,
-    borderRadius: raio.campo,
-    paddingHorizontal: 20,
-    minHeight: 60,
-  },
-  campoInput: { flex: 1, fontFamily: fonte.texto, fontSize: 17, color: cor.texto, paddingVertical: 14 },
+  campoRotulo: { fontFamily: fonte.mao, fontSize: 18, color: cor.texto2, marginLeft: 4 },
+  campo: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, minHeight: 58 },
+  campoInput: {
+    flex: 1,
+    fontFamily: fonte.mao,
+    fontSize: 20,
+    color: cor.primaria,
+    paddingVertical: 12,
+    outlineStyle: 'none', // só tem efeito na web
+  } as object,
 });

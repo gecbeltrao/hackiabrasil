@@ -10,6 +10,11 @@ for r in (alunos.router, questoes.router, turmas.router, habilidades.router):
     app.include_router(r)
 
 
+@app.get("/")
+def root():
+    return {"app": "AdaptIA API", "health": "/health", "docs": "/docs"}
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
