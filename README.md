@@ -1,0 +1,88 @@
+# AdaptIA — HackIA Brasil
+
+Plataforma de ensino adaptativo: descobre o pré-requisito que falta ao aluno,
+revisa a base com os gostos dele e avisa o professor sobre a turma.
+
+```
+app/       Expo (React Native + TypeScript), Expo Router em app/src/app
+backend/   FastAPI
+docs/      Identidade visual (DESIGN.md)
+CONTRATO.md  Rotas e formatos combinados entre app e backend
+```
+
+## Rodar o app
+
+Requisitos: Node 20+.
+
+```bash
+cd app
+npm install
+npx expo start
+```
+
+No terminal do Expo:
+- `w` abre no navegador (http://localhost:8081)
+- escaneie o QR code com o **Expo Go** no celular (mesma rede Wi-Fi)
+- `a` abre no emulador Android, `i` no simulador iOS (macOS)
+
+Se o celular não conectar pela rede (Wi-Fi com isolamento de clientes, hotspot
+só IPv6), use o túnel: `npm run start:tunnel`. O Expo Go precisa estar logado
+na mesma conta do `npx expo login`.
+
+Telas (rotas):
+
+| Rota | Tela |
+|---|---|
+| `/` · `/perfil` | Boas-vindas · escolha aluno/professora |
+| `/aluno` | Fluxo da demo: identificação → interesses → modo → turma ou assunto → ponto de partida → questão → diagnóstico → explicação → reforço → superada → volta |
+| `/aluno/inicio` · `trilha` · `atividades` · `progresso` | Abas do aluno |
+| `/aluno/assunto` · `notificacoes` · `configuracoes` | Modo livre (pré-requisitos), avisos, preferências |
+| `/professor` · `turma` · `alerta` · `diagnostico` | Turmas, painel da turma, alerta da IA, diagnóstico por pré-requisito |
+| `/professor/alunos` · `aluno/[id]` | Lista e detalhe do aluno |
+| `/professor/nova-turma` · `atividade` | Criar turma, anexar modelo de questão |
+
+Verificações antes de subir código:
+
+```bash
+npm run typecheck
+npm run lint
+```
+
+## Rodar o backend
+
+Requisitos: Python 3.11+.
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env   # preencha as chaves
+.venv/bin/uvicorn main:app --reload --port 8000
+```
+
+Teste: http://localhost:8000/health · documentação: http://localhost:8000/docs
+
+> No celular, `localhost` é o próprio celular: aponte o app para o IP da sua
+> máquina na rede (ex.: `http://192.168.0.10:8000`) e rode o uvicorn com `--host 0.0.0.0`.
+
+## Onde fica cada coisa no app
+
+- `App.tsx` + `src/telas.tsx`: fluxo da questão da Ana (montado na rota `/aluno`)
+- `src/api.ts`: cliente da API com mock do roteiro (`USE_MOCK`)
+- `src/theme.ts`, `src/ui.tsx`, `src/desenhos.tsx`: identidade de caderno (ver `docs/DESIGN.md`)
+- `src/ui-extra.tsx`: peças extras na mesma identidade (abas, linhas de lista, status)
+- `src/telas-aluno.tsx`, `src/telas-professor.tsx`: demais telas
+- `src/data/demo.ts`: dados fictícios das telas fora do fluxo (contagens derivadas)
+- `src/app/`: rotas (cada arquivo é uma tela)
+
+## Onde fica cada coisa no backend
+
+```
+backend/main.py         app FastAPI
+backend/app/routers/    rotas do CONTRATO.md (/entrar, /questao, /responder, /turma/{id}/painel)
+backend/app/mocks.py    respostas falsas do caso da Ana, até a lógica real ficar pronta
+backend/app/services/   matematica (SymPy), ia (funções da IA), devin (cliente API v3)
+backend/app/schemas.py  modelos Pydantic (espelham os tipos de app/src/api.ts)
+```
+
+Testes: `.venv/bin/pip install -r requirements-dev.txt` e `.venv/bin/pytest` (no Windows, `.venv\Scripts\...`).
