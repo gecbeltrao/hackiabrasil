@@ -63,3 +63,36 @@ def test_codigo_inexistente_no_banco(banco_real):
 def test_banco_recusa_codigo_fora_do_formato():
     with psycopg.connect(URL) as conn, pytest.raises(psycopg.errors.CheckViolation):
         conn.execute("insert into turmas (nome, codigo) values ('x', 'mat 11b')")
+
+
+# --- Rotas menores (#15) ---
+
+def test_prerequisitos_do_mapa_feito_a_mao(banco_real):
+    r = client.get("/prerequisitos", params={"assunto": "funcao_2grau"})
+    assert r.status_code == 200
+    assert {h["id"] for h in r.json()} == {"funcao_2grau", "bhaskara", "equacao_2grau", "regra_sinais", "potencias", "fracoes"}
+
+
+def test_modelo_salvo_e_reenviado_mantem_id(banco_real):
+    corpo = {"habilidade_id": "funcao_2grau", "a": 1, "b": -7, "c": 12, "contexto_base": "teste #15"}
+    try:
+        r1 = client.post("/modelos", json=corpo)
+        r2 = client.post("/modelos", json={**corpo, "contexto_base": "teste #15 de novo"})
+        assert r1.status_code == r2.status_code == 200
+        assert r1.json()["id"] == r2.json()["id"]
+    finally:
+        with psycopg.connect(URL) as conn:
+            conn.execute("delete from modelos where habilidade_id = 'funcao_2grau' and a = 1 and b = -7 and c = 12")
+
+
+def test_detalhe_do_aluno_no_banco(banco_real):
+    aluno_id = _entrar("MAT10A").json()["aluno_id"]
+    banco_real.append(aluno_id)
+    q = client.post("/questao", json={"aluno_id": aluno_id, "habilidade_id": "funcao_2grau"}).json()
+    with psycopg.connect(URL) as conn:
+        gabarito = conn.execute("select gabarito from questoes where id = %s", (q["questao_id"],)).fetchone()[0]
+    client.post("/responder", json={"aluno_id": aluno_id, "questao_id": q["questao_id"], "alternativa_id": gabarito})
+    r = client.get(f"/aluno/{aluno_id}")
+    assert r.status_code == 200
+    assert r.json()["questoes_feitas"] == 1 and r.json()["taxa_acerto"] == 1.0
+    assert client.get("/aluno/00000000-0000-0000-0000-000000000000").status_code == 404
