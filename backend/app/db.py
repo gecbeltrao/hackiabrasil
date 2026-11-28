@@ -150,12 +150,26 @@ class Repo:
         """{'id', 'assunto'} da turma com esse código (já normalizado), ou None."""
         return self._um("select id::text as id, assunto from turmas where codigo = %s", (codigo,))
 
-    def criar_aluno(self, apelido: str, gostos: list[str], turma_id: str | None) -> str:
+    def login_em_uso(self, login: str) -> bool:
+        """E-mail já usado por uma professora ou por um aluno (sem diferenciar maiúsculas)."""
+        return self._um(
+            "select (exists(select 1 from professores where lower(login) = lower(%s))"
+            " or exists(select 1 from alunos where lower(login) = lower(%s))) as usado",
+            (login, login),
+        )["usado"]
+
+    def criar_aluno(self, apelido: str, gostos: list[str], turma_id: str | None, login: str | None = None) -> str:
         linha = self._um(
-            "insert into alunos (apelido, gostos, turma_id) values (%s, %s, %s) returning id::text as id",
-            (apelido, gostos, turma_id),
+            "insert into alunos (apelido, gostos, turma_id, login) values (%s, %s, %s, %s) returning id::text as id",
+            (apelido, gostos, turma_id, login.lower() if login else None),
         )
         return linha["id"]
+
+    def criar_professor(self, nome: str, login: str, escola: str | None) -> str:
+        return self._um(
+            "insert into professores (nome, login, escola) values (%s, %s, %s) returning id::text as id",
+            (nome, login.lower(), escola),
+        )["id"]
 
 
     def aluno_para_atualizar(self, aluno_id: str) -> dict | None:

@@ -17,12 +17,25 @@ MAX_GOSTOS = 3
 
 # --- 1. POST /entrar ---------------------------------------------------------
 
+# Formato simples de e-mail (login da demo, sem senha).
+EMAIL = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
 class EntrarIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     codigo_turma: str = Field("", description="Vazio = modo livre (sem turma).")
     apelido: str = Field(min_length=1, max_length=40)
     gostos: list[Gosto] = Field(default_factory=list, max_length=MAX_GOSTOS)
+    login: str | None = Field(None, max_length=120, pattern=EMAIL, description="E-mail opcional para entrar de novo depois.")
+
+
+class ProfessoraIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    nome: str = Field(min_length=1, max_length=80)
+    login: str = Field(max_length=120, pattern=EMAIL)
+    escola: str | None = Field(None, max_length=120)
 
 
 class EntrarOut(BaseModel):

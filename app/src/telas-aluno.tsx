@@ -180,32 +180,42 @@ export function TelaLogin({ perfil }: { perfil: 'aluno' | 'professor' }) {
   );
 }
 
-// ---------- 03b · Criar conta da professora (demonstração: não grava) ----------
+// ---------- 03b · Criar conta da professora (grava no banco; entra pelo e-mail, sem senha) ----------
 
 export function TelaCadastroProfessora() {
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [escola, setEscola] = useState('');
-  const [enviado, setEnviado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
+
+  const criar = async () => {
+    setEnviando(true);
+    setErro(null);
+    try {
+      const c = await api.criarProfessora({ nome: nome.trim(), login: email.trim(), escola: escola.trim() || undefined });
+      salvarSessao({ ...SEM_CONTA, perfil: 'professor', professorId: c.id, nome: c.nome });
+      router.replace('/professor');
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : String(e));
+    } finally {
+      setEnviando(false);
+    }
+  };
+
   return (
     <Tela
       rodape={
-        enviado ? (
-          <BotaoPrimario seta onPress={() => router.replace('/login?perfil=professor')}>
-            Entrar com a conta da demo
-          </BotaoPrimario>
-        ) : (
-          <BotaoPrimario seta desabilitado={!nome.trim() || !email.trim()} onPress={() => setEnviado(true)}>
-            Criar conta
-          </BotaoPrimario>
-        )
+        <BotaoPrimario seta carregando={enviando} desabilitado={!nome.trim() || !emailOk} onPress={criar}>
+          Criar conta
+        </BotaoPrimario>
       }
     >
       <Topo esquerda="arrow-back" onEsquerda={() => (router.canGoBack() ? router.back() : router.replace('/perfil'))} />
-      <Etiqueta tom="cinza">Demonstração</Etiqueta>
       <Titulo>Criar conta de professora</Titulo>
-      <Subtitulo>Nesta versão o cadastro é só demonstração: nada é gravado.</Subtitulo>
-      <Campo rotulo="Nome" icone="badge" value={nome} onChangeText={setNome} editable={!enviado} />
+      <Subtitulo>Na demo não há senha: depois você entra só com este e-mail.</Subtitulo>
+      <Campo rotulo="Nome" icone="badge" value={nome} onChangeText={setNome} />
       <Campo
         rotulo="E-mail"
         icone="mail-outline"
@@ -213,16 +223,15 @@ export function TelaCadastroProfessora() {
         onChangeText={setEmail}
         autoCapitalize="none"
         keyboardType="email-address"
-        editable={!enviado}
       />
-      <Campo rotulo="Escola" icone="school" value={escola} onChangeText={setEscola} editable={!enviado} />
-      {enviado ? (
-        <Cartao tom="destaque">
-          <TituloCartao>Pronto! Na demo, use a conta já criada</TituloCartao>
-          <Text style={{ fontFamily: fonte.mono, fontSize: 16, color: cor.primaria }}>{CONTAS_DEMO.professor.login}</Text>
-          <Corpo style={{ color: cor.texto2, fontSize: 15 }}>Ela já tem 6 turmas e 240 alunos com dados no banco.</Corpo>
-        </Cartao>
-      ) : null}
+      <Campo rotulo="Escola (opcional)" icone="school" value={escola} onChangeText={setEscola} />
+      {email.trim() && !emailOk ? <Corpo style={{ color: cor.erro, fontSize: 15 }}>Confira o e-mail.</Corpo> : null}
+      {erro ? <Corpo style={{ color: cor.erro, fontSize: 15 }}>{erro}</Corpo> : null}
+      <Cartao tom="suave">
+        <TituloCartao>Quer ver a demo com dados?</TituloCartao>
+        <Text style={{ fontFamily: fonte.mono, fontSize: 16, color: cor.primaria }}>{CONTAS_DEMO.professor.login}</Text>
+        <Corpo style={{ color: cor.texto2, fontSize: 15 }}>Essa conta já tem 6 turmas e 240 alunos no banco.</Corpo>
+      </Cartao>
     </Tela>
   );
 }

@@ -53,6 +53,7 @@ export default function App({ onConcluir, assunto }: { onConcluir?: () => void; 
   const [apelido, setApelido] = useState(conta?.nome ?? '');
   const [gostos, setGostos] = useState<string[]>(conta?.gostos ?? []);
   const [alunoId, setAlunoId] = useState(conta?.alunoId ?? '');
+  const [email, setEmail] = useState('');
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [erroTurma, setErroTurma] = useState<string | null>(null); // código errado: mostra no formulário
@@ -93,7 +94,7 @@ export default function App({ onConcluir, assunto }: { onConcluir?: () => void; 
       setErroTurma(null);
       let a;
       try {
-        a = await api.entrar({ codigo_turma: codigo, apelido, gostos });
+        a = await api.entrar({ codigo_turma: codigo, apelido, gostos, login: email || undefined });
       } catch (e) {
         // 404 só vem de código de turma que não existe; o resto vai para a tela de erro.
         if (e instanceof ErroApi && e.status === 404) {
@@ -195,8 +196,10 @@ export default function App({ onConcluir, assunto }: { onConcluir?: () => void; 
         return (
           <TelaIdentificacao
             inicial={apelido}
-            onContinuar={(a) => {
+            emailInicial={email}
+            onContinuar={(a, e) => {
               setApelido(a);
+              setEmail(e);
               setEtapa('interesses');
             }}
           />

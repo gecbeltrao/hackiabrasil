@@ -39,10 +39,22 @@ class FakeRepo:
         achada = next((t for t in self.turmas if t["codigo"] == codigo), None)
         return {"id": achada["id"], "assunto": achada["assunto"]} if achada else None
 
-    def criar_aluno(self, apelido: str, gostos: list[str], turma_id: str | None) -> str:
-        aluno = {"id": str(uuid.uuid4()), "apelido": apelido, "gostos": gostos, "turma_id": turma_id}
+    def criar_aluno(self, apelido: str, gostos: list[str], turma_id: str | None, login: str | None = None) -> str:
+        aluno = {"id": str(uuid.uuid4()), "apelido": apelido, "gostos": gostos, "turma_id": turma_id,
+                 "login": login.lower() if login else None}
         self.alunos.append(aluno)
         return aluno["id"]
+
+    def login_em_uso(self, login: str) -> bool:
+        login = login.lower()
+        return any(p["login"].lower() == login for p in self.professores) or any(
+            (a.get("login") or "").lower() == login for a in self.alunos)
+
+    def criar_professor(self, nome: str, login: str, escola: str | None) -> str:
+        prof = {"id": str(uuid.uuid4()), "nome": nome, "login": login.lower(), "escola": escola,
+                "materia": "Matemática", "cidade": None, "uf": None}
+        self.professores.append(prof)
+        return prof["id"]
 
     # --- contas, turmas e painel ---
 

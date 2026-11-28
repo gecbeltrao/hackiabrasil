@@ -5,71 +5,143 @@ revisa a base com os gostos dele e avisa o professor sobre a turma.
 
 ```
 app/       Expo (React Native + TypeScript), Expo Router em app/src/app
-backend/   FastAPI
-docs/      Identidade visual (DESIGN.md)
-CONTRATO.md  Rotas e formatos combinados entre app e backend
+backend/   FastAPI + Postgres (Docker) + Devin (IA)
+db/init/   schema e dados da demo (rodam na 1ª subida do banco)
+docs/      identidade visual (DESIGN.md), Docker (DOCKER.md), contexto do backend
+CONTRATO.md  rotas e formatos combinados entre app e backend
 ```
 
-## Rodar o app
+## Como rodar (desenvolvimento)
 
-Requisitos: Node 20+.
+Requisitos: **Docker** (Docker Desktop no Windows, com WSL 2), **Python 3.12**, **Node 20+**.
+Use 3 terminais, todos a partir da raiz do repositório.
+
+### 1. Banco (Postgres no Docker)
 
 ```bash
-cd app
-npm install
-cp .env.example .env   # EXPO_PUBLIC_API_URL: URL do backend
-npx expo start
+docker compose up -d db
 ```
 
-No terminal do Expo:
-- `w` abre no navegador (http://localhost:8081)
-- escaneie o QR code com o **Expo Go** no celular (mesma rede Wi-Fi)
-- `a` abre no emulador Android, `i` no simulador iOS (macOS)
+Na 1ª vez ele cria as tabelas e os dados da demo (6 turmas, 240 alunos, turma `MAT10A`).
+Os dados ficam num volume do Docker, **não** no git. Para apagar tudo e recriar: `docker compose down -v && docker compose up -d db`.
 
-Se o celular não conectar pela rede (Wi-Fi com isolamento de clientes, hotspot
-só IPv6), use o túnel: `npm run start:tunnel`. O Expo Go precisa estar logado
-na mesma conta do `npx expo login`.
-
-Telas (rotas):
-
-| Rota | Tela |
-|---|---|
-| `/` · `/perfil` | Boas-vindas · escolha aluno/professora |
-| `/aluno` | Fluxo da demo: identificação → interesses → modo → turma ou assunto → ponto de partida → questão → diagnóstico → explicação → reforço → superada → volta |
-| `/aluno/inicio` · `trilha` · `atividades` · `progresso` | Abas do aluno |
-| `/aluno/assunto` · `notificacoes` · `configuracoes` | Modo livre (pré-requisitos), avisos, preferências |
-| `/professor` · `turma` · `alerta` · `diagnostico` | Turmas, painel da turma, alerta da IA, diagnóstico por pré-requisito |
-| `/professor/alunos` · `aluno/[id]` | Lista e detalhe do aluno |
-| `/professor/nova-turma` · `atividade` | Criar turma, anexar modelo de questão |
-
-Verificações antes de subir código:
-
-```bash
-npm run typecheck
-npm run lint
-```
-
-## Rodar o backend
-
-Requisitos: Python 3.11+.
+### 2. API (FastAPI)
 
 ```bash
 cd backend
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-cp .env.example .env   # preencha as chaves
-.venv/bin/uvicorn main:app --reload --port 8000
+.venv/bin/pip install -r requirements-dev.txt     # Windows: .venv\Scripts\pip ...
+cp .env.example .env                               # preencha DEVIN_API_KEY e DEVIN_ORG_ID
+.venv/bin/uvicorn main:app --reload --host :: --port 8000
 ```
 
-Teste: http://localhost:8000/health · documentação: http://localhost:8000/docs
+- Teste: http://localhost:8000/health · documentação: http://localhost:8000/docs
+- `--host ::` aceita IPv4 e IPv6 (o celular no hotspot precisa disso).
+- **Chave do Devin:** Devin → Configurações → Devin API → *Usuários de serviço* → *Provisionar usuário de serviço*
+  (ou a aba *PATs*). O token começa com `cog_` e aparece uma vez só. A aba "Chaves de API (legado)" (`apk_`) não funciona.
+  Sem chave, a API funciona com os textos prontos e o OCR em modo de teste.
+- Para testar o OCR do Devin com uma foto, fora do app: `.venv/bin/python -m scripts.testar_devin caminho/foto.jpg`.
 
-> No celular, `localhost` é o próprio celular: aponte o app para o IP da sua
-> máquina na rede (ex.: `http://192.168.0.10:8000`) e rode o uvicorn com `--host 0.0.0.0`.
+### 3. App no navegador do PC
+
+```bash
+cd app
+npm install
+cp .env.example .env          # EXPO_PUBLIC_API_URL=http://localhost:8000
+npx expo start --web --port 8081
+```
+
+Abra http://localhost:8081.
+
+### 3b. App no celular (Expo Go)
+
+No celular, `localhost` é o próprio celular: o app precisa do **endereço do PC** e do **túnel** do Expo.
+Pare o Expo do passo 3 (`Ctrl+C`) e suba assim:
+
+```bash
+cd app
+# Wi-Fi comum: use o IP do PC (ex.: 192.168.0.10)
+EXPO_PUBLIC_API_URL="http://192.168.0.10:8000" npx expo start --tunnel
+
+# Hotspot do iPhone (rede só IPv6): use o IPv6 do PC entre colchetes
+EXPO_PUBLIC_API_URL="http://[$(ip -6 -o addr show scope global | awk 'NR==1{print $4}' | cut -d/ -f1)]:8000" npx expo start --tunnel
+```
+
+Escaneie o QR **novo** com a câmera (não o "recente" do Expo Go).
+No iPhone, o Expo Go precisa estar logado na mesma conta do `npx expo login` de quem rodou o comando.
+A variável no comando tem prioridade sobre o `app/.env`, que pode continuar com `localhost` para o navegador do PC.
+
+### Tudo no Docker (banco + API + site)
+
+```bash
+docker compose up --build      # site em http://localhost:8080
+```
+
+Detalhes em `docs/DOCKER.md`. Em rede só IPv6 (hotspot do iPhone) o build falha porque os containers
+não conseguem baixar pacotes; use o modo de desenvolvimento acima ou uma rede Wi-Fi comum.
+
+## Contas
+
+Não há senha no hackathon: entra-se só com o e-mail (`POST /login`).
+
+| Perfil | E-mail | O que tem |
+|---|---|---|
+| Professora | `mariana@adaptia.demo` | 6 turmas, 240 alunos, alerta na MAT10A (22 de 38) |
+| Aluna | `ana@adaptia.demo` | Ana, 1º Ano A (MAT10A), lacuna em regra de sinais |
+
+**Criar conta** grava no banco:
+- **aluno:** apelido, gostos e código da turma; o **e-mail é opcional** e serve para entrar de novo depois (`POST /entrar`);
+- **professora:** nome e e-mail obrigatórios (`POST /professores`); depois ela cria turmas e entra pelo e-mail.
+
+E-mail repetido (de aluno ou professora) dá "Esse e-mail já tem conta. Use Entrar.".
+
+## Como a IA entra
+
+- **Questão:** o Devin escreve o enunciado com o gosto do aluno (e o contexto que a professora definiu para a turma).
+  Ele começa a escrever assim que o aluno entra; a 1ª questão espera até 25 s (`PREPARO_ESPERA`) e, se o Devin
+  demorar mais, usa o texto pronto.
+- **Foto da resolução (OCR):** na questão, "Fotografar minha resolução". O Devin lê o caderno (~10 s) e aponta o
+  primeiro passo errado. O gabarito é sempre do SymPy, nunca da IA.
+
+## Problemas comuns
+
+| Erro | Causa e solução |
+|---|---|
+| `Address already in use` | Já tem algo na porta. `ss -ltnp \| grep -E ':8000 \|:8081 '` mostra o processo; pare com `Ctrl+C` no terminal dele ou `kill <pid>`. |
+| "Não conseguimos falar com o servidor (…)" | A API não está rodando (ou está reiniciando), ou o endereço não é alcançável de onde o app roda. Confira com `curl <endereço>/health`. |
+| `package.json does not exist` | O Expo foi rodado fora de `app/`. Entre em `app/` antes. |
+| Expo Go: "The request timed out" / "offline" | O celular não alcança o PC. Use `--tunnel` e o endereço do PC no `EXPO_PUBLIC_API_URL` (passo 3b). |
+| Expo Go: "signed in to Expo Go as … but not to Expo CLI" | Rode `npx expo login` com a mesma conta do Expo Go e suba o Expo de novo. |
+| Site da Vercel não loga | O site está na internet e o backend no seu PC: precisa de um backend público com HTTPS (túnel ou hospedagem). |
+
+Verificações antes de subir código:
+
+```bash
+cd app && npm run typecheck && npm run lint
+cd backend && .venv/bin/pytest -q
+```
+
+Os testes usam um banco falso e **nunca chamam o Devin de verdade**. Para testar também no Postgres:
+`TEST_DATABASE_URL=postgresql://hackia:hackia@localhost:5432/hackiabrasil .venv/bin/pytest -q`.
+
+## Telas (rotas)
+
+| Rota | Tela |
+|---|---|
+| `/` · `/perfil` · `/login` | Boas-vindas · escolha aluno/professora · entrar pelo e-mail |
+| `/aluno` | Fluxo: identificação → interesses → modo → turma ou assunto → ponto de partida → questão → diagnóstico → explicação → reforço → superada → volta |
+| `/aluno/inicio` · `trilha` · `atividades` · `progresso` | Abas do aluno |
+| `/aluno/assunto` · `notificacoes` · `configuracoes` | Modo livre (pré-requisitos), avisos, preferências |
+| `/professor/cadastro` | Criar conta da professora |
+| `/professor` · `turma` · `alerta` · `diagnostico` | Turmas, painel da turma, alerta da IA, diagnóstico por pré-requisito |
+| `/professor/alunos` · `aluno/[id]` | Lista e detalhe do aluno |
+| `/professor/nova-turma` · `atividade` | Criar turma, anexar modelo de questão |
 
 ## Onde fica cada coisa no app
 
-- `App.tsx` + `src/telas.tsx`: fluxo da questão da Ana (montado na rota `/aluno`)
-- `src/api.ts`: cliente da API (sem mock; URL em `app/.env`)
+- `App.tsx` + `src/telas.tsx`: fluxo da questão (montado na rota `/aluno`)
+- `src/api.ts`, `src/api-foto.ts`: cliente da API (URL em `app/.env`) e envio da foto
+- `src/foto.tsx`: câmera abaixo das alternativas e resultado do OCR
 - `src/sessao.ts`: conta logada (aluno ou professora), guardada no navegador
 - `src/theme.ts`, `src/ui.tsx`, `src/desenhos.tsx`: identidade de caderno (ver `docs/DESIGN.md`)
 - `src/ui-extra.tsx`: peças extras na mesma identidade (abas, linhas de lista, status)
@@ -79,32 +151,17 @@ Teste: http://localhost:8000/health · documentação: http://localhost:8000/doc
 ## Onde fica cada coisa no backend
 
 ```
-backend/main.py         app FastAPI
-backend/app/routers/    rotas do CONTRATO.md (/entrar, /questao, /responder, /turma/{id}/painel)
-backend/app/services/painel.py  contagens e alerta do painel, a partir da memória de cada aluno
-backend/scripts/gerar_seed_demo.py  gera db/init/05_seed_demo.sql (professora, 6 turmas, 240 alunos)
-backend/app/services/   matematica (SymPy), ia (funções da IA), devin (cliente API v3)
-backend/app/schemas.py  modelos Pydantic (espelham os tipos de app/src/api.ts)
-backend/app/db.py       conexão com o Postgres e as consultas (Repo)
-db/init/                schema e seed do banco (rodam na 1ª subida do Docker)
-docker-compose.yml      Postgres da demo
+backend/main.py                         app FastAPI
+backend/app/routers/                    rotas do CONTRATO.md (+ contas, resolucao/foto)
+backend/app/services/devin.py           cliente da API v3 do Devin
+backend/app/services/ia.py, preparo.py  textos da IA (enunciado, explicações) e pré-geração
+backend/app/services/ocr.py             OCR da foto da resolução com o Devin
+backend/app/services/painel.py          contagens e alerta do painel, a partir da memória de cada aluno
+backend/app/services/questoes/          motor de questões (SymPy): gabarito e alternativas erradas
+backend/app/schemas.py                  modelos Pydantic (espelham os tipos de app/src/api.ts)
+backend/app/db.py                       conexão com o Postgres e as consultas (Repo)
+backend/scripts/gerar_seed_demo.py      gera db/init/05_seed_demo.sql (professora, 6 turmas, 240 alunos)
+backend/scripts/testar_devin.py         testa o OCR do Devin com uma foto real
+db/init/                                schema e seed do banco
+docker-compose.yml                      banco + API + site
 ```
-
-## Contas da demo (sem senha)
-
-Não há autenticação no hackathon: o login é só o e-mail (`POST /login`).
-
-| Perfil | E-mail | O que tem |
-|---|---|---|
-| Professora | `mariana@adaptia.demo` | Profa. Mariana, 6 turmas, 240 alunos, alerta na MAT10A (22 de 38) |
-| Aluna | `ana@adaptia.demo` | Ana, 1º Ano A (MAT10A), lacuna em regra de sinais |
-
-"Criar conta" do aluno grava de verdade (`POST /entrar`, com ou sem código). "Criar conta" da professora é só demonstração.
-Os dados vêm de `db/init/05_seed_demo.sql`, gerado por `backend/scripts/gerar_seed_demo.py` (rode de novo se mudar a memória do aluno).
-A IA (Devin) usa `DEVIN_API_KEY` e `DEVIN_ORG_ID` do `backend/.env`; vazias, o backend usa os textos revisados (fallback).
-
-Banco: Postgres no Docker. Suba antes do backend com `docker compose up -d db` (na raiz do repo).
-Na primeira vez ele cria as tabelas e a turma da demo (código `MAT10A`). Para recriar do zero:
-`docker compose down -v` e `docker compose up -d db`. A URL fica em `DATABASE_URL` no `backend/.env`.
-
-Testes: `.venv/bin/pip install -r requirements-dev.txt` e `.venv/bin/pytest` (no Windows, `.venv\Scripts\...`). Os testes usam um banco falso; para testar também no Postgres, defina `TEST_DATABASE_URL` com a mesma URL do `.env`.

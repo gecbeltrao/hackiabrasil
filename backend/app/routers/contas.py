@@ -3,7 +3,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.db import Repo, get_repo
 from app.routers import questoes as rotas_questoes
-from app.schemas import LoginIn, LoginOut
+from app.schemas import LoginIn, LoginOut, ProfessoraIn
 
 router = APIRouter(tags=["contas"])
 
@@ -23,3 +23,16 @@ async def login(dados: LoginIn, tarefas: BackgroundTasks, repo: Repo = Depends(g
     if conta.perfil == "aluno":  # o Devin já começa a escrever a 1ª questão
         tarefas.add_task(rotas_questoes.pre_aquecer, conta.id, getattr(conta, "assunto", None) or "funcao_2grau")
     return conta
+
+
+def _criar_professora(repo: Repo, dados: ProfessoraIn) -> LoginOut:
+    if repo.login_em_uso(dados.login):
+        raise HTTPException(409, "Esse e-mail já tem conta. Use Entrar.")
+    professor_id = repo.criar_professor(dados.nome, dados.login, dados.escola)
+    return LoginOut(perfil="professor", id=professor_id, nome=dados.nome)
+
+
+@router.post("/professores", response_model=LoginOut, status_code=201)
+async def criar_professora(dados: ProfessoraIn, repo: Repo = Depends(get_repo, scope="function")):
+    """Cadastro da professora (sem senha, como o resto da demo). Depois ela entra pelo e-mail."""
+    return await run_in_threadpool(_criar_professora, repo, dados)
