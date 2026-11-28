@@ -350,6 +350,18 @@ export function TelaDiagnostico({
 
 // ---------- 14 · Explicação visual ----------
 
+function Cabeca({ icone, n, titulo }: { icone: Icone; n: number; titulo: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+      <Bolha icone={icone} tamanho={48} />
+      <View>
+        <Rotulo>Card {n}</Rotulo>
+        <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 19, color: cor.texto }}>{titulo}</Text>
+      </View>
+    </View>
+  );
+}
+
 export function TelaExplicacao({
   res,
   tema,
@@ -364,15 +376,6 @@ export function TelaExplicacao({
   carregando: boolean;
 }) {
   const e = res.explicacao!;
-  const Cabeca = ({ icone, n, titulo }: { icone: Icone; n: number; titulo: string }) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-      <Bolha icone={icone} tamanho={48} />
-      <View>
-        <Rotulo>Card {n}</Rotulo>
-        <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 19, color: cor.texto }}>{titulo}</Text>
-      </View>
-    </View>
-  );
   return (
     <Tela
       rodape={
