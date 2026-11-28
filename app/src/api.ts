@@ -136,17 +136,39 @@ const CONTEXTOS: Record<string, Contexto> = {
     },
     media: 'Você acertou 5 manobras numa volta e 1 na outra. Qual a média por volta?',
   },
-};
-const GENERICO: Contexto = {
-  titulo: 'O Lançamento',
-  enunciado: 'A altura de um objeto lançado para cima é h(t) = −t² + 5t − 6. Ele toca o chão quando h = 0',
-  fechamento: 'O objeto sai do chão em t = 2 s e volta a tocá-lo em t = 3 s.',
-  exemplo: {
-    sinal_menos_b: 'Perdoar uma dívida de 5 reais é o mesmo que ganhar 5 reais.',
-    delta_sinal: 'Com 25 reais e gastando 24, sobra 1 real, não 49.',
-    divide_so_raiz: 'Dividir 6 reais entre 2 pessoas: (5 + 1) / 2 = 3 para cada, não 5 + 1/2.',
+  cinema: {
+    titulo: 'A Cena do Salto',
+    enunciado: 'Numa cena de ação, a altura do dublê saltando é h(t) = −t² + 5t − 6. Ele toca o chão quando h = 0',
+    fechamento: 'O dublê sai do chão em t = 2 s e pousa de novo em t = 3 s.',
+    exemplo: {
+      sinal_menos_b: 'Cortar uma cena que tirava 5 minutos do filme é o mesmo que ganhar 5 minutos.',
+      delta_sinal: 'Uma série com 25 episódios que perde 24 fica com 1, não com 49.',
+      divide_so_raiz: 'Dividir 6 episódios em 2 dias: (5 + 1) / 2 = 3 por dia, não 5 + 1/2.',
+    },
+    media: 'Você viu 5 episódios num dia e 1 no outro. Qual a média por dia?',
   },
-  media: 'Você leu 5 páginas num dia e 1 no outro. Qual a média por dia?',
+  tecnologia: {
+    titulo: 'O Voo do Drone',
+    enunciado: 'A altura de um drone num teste é h(t) = −t² + 5t − 6. Ele toca o chão quando h = 0',
+    fechamento: 'O drone sai do chão em t = 2 s e pousa de novo em t = 3 s.',
+    exemplo: {
+      sinal_menos_b: 'Desfazer um comando que apagava 5 arquivos é o mesmo que recuperar 5 arquivos.',
+      delta_sinal: 'Com 25% de bateria e gastando 24%, sobra 1%, não 49%.',
+      divide_so_raiz: 'Dividir 6 GB em 2 pastas: (5 + 1) / 2 = 3 GB cada, não 5 + 1/2.',
+    },
+    media: 'Um app foi baixado 5 vezes num dia e 1 no outro. Qual a média por dia?',
+  },
+  arte: {
+    titulo: 'O Pincel no Ar',
+    enunciado: 'Num lance de pintura, a altura do pincel arremessado é h(t) = −t² + 5t − 6. Ele toca a tela quando h = 0',
+    fechamento: 'O pincel sai da tela em t = 2 s e toca de novo em t = 3 s.',
+    exemplo: {
+      sinal_menos_b: 'Apagar um borrão que tirava 5 cores é o mesmo que ganhar 5 cores de volta.',
+      delta_sinal: 'Com 25 lápis e emprestando 24, sobra 1, não 49.',
+      divide_so_raiz: 'Dividir 6 desenhos em 2 dias: (5 + 1) / 2 = 3 por dia, não 5 + 1/2.',
+    },
+    media: 'Você fez 5 desenhos num dia e 1 no outro. Qual a média por dia?',
+  },
 };
 let contexto: Contexto = CONTEXTOS.futebol;
 
@@ -226,7 +248,7 @@ const ERROS_Q1: Record<string, { lacuna: Lacuna; habilidade_base: string; explic
       diagnostico: 'Você montou Bhaskara certinho. O ponto de atenção está no sinal dentro do Δ.',
       calculo: 'Δ = 25 + 24 = 49',
       teoria: 'Δ = b² − 4ac. Com a = 1 e c = 6, o termo −4ac vale −24.',
-      formula: 'Δ = (−5)² − 4·1·6 = 25 − 24 = 1',
+      formula: 'Δ = (−5)² − 4·1·6 = 1',
       exemplo: '', // vem do tema
     },
   },
@@ -263,7 +285,7 @@ const comExemplo = (lacuna: Lacuna, e: Explicacao): Explicacao => ({ ...e, exemp
 const mock = {
   async entrar(req: EntrarReq): Promise<EntrarRes> {
     await espera();
-    contexto = CONTEXTOS[req.gostos[0]] ?? GENERICO;
+    contexto = CONTEXTOS[req.gostos[0]] ?? CONTEXTOS.futebol;
     const livre = req.codigo_turma.trim() === '';
     return {
       aluno_id: 'a1',

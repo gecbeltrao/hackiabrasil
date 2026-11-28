@@ -39,6 +39,7 @@ import {
   Titulo,
   Topo,
 } from './ui';
+import { TEMAS } from './temas';
 import { Abas, ABAS_ALUNO, BotaoIcone, Citacao, EtiquetaStatus, Linha, Numero, Opcao, TituloCartao } from './ui-extra';
 
 const voltar = () => (router.canGoBack() ? router.back() : router.replace('/aluno/inicio'));
@@ -446,16 +447,6 @@ export function TelaNotificacoes() {
 
 // ---------- 32 · Configurações ----------
 
-const INTERESSES: { id: string; texto: string; icone: Icone }[] = [
-  { id: 'futebol', texto: 'Futebol', icone: 'sports-soccer' },
-  { id: 'musica', texto: 'Música', icone: 'headphones' },
-  { id: 'games', texto: 'Videogames', icone: 'sports-esports' },
-  { id: 'skate', texto: 'Skate', icone: 'skateboarding' },
-  { id: 'cinema', texto: 'Cinema', icone: 'movie' },
-  { id: 'tecnologia', texto: 'Tecnologia', icone: 'terminal' },
-  { id: 'arte', texto: 'Arte', icone: 'palette' },
-];
-
 const PREFERENCIAS = [
   { k: 'contexto', icone: 'interests', texto: 'Questões com os meus interesses' },
   { k: 'socratico', icone: 'psychology', texto: 'Pistas antes da resposta pronta' },
@@ -483,8 +474,8 @@ export function TelaConfiguracoes() {
       </Cartao>
       <Rotulo>Interesses usados nas questões (até 3)</Rotulo>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {INTERESSES.map(i => (
-          <Chip key={i.id} icone={i.icone} texto={i.texto} ativo={gostos.includes(i.id)} onPress={() => alternar(i.id)} />
+        {TEMAS.map(i => (
+          <Chip key={i.id} icone={i.icone} texto={i.nome} ativo={gostos.includes(i.id)} onPress={() => alternar(i.id)} />
         ))}
       </View>
       <Rotulo>Como a IA te ajuda</Rotulo>

@@ -200,7 +200,7 @@ export function TelaQuestao({
 
   const feedback =
     reforco && resultado && resultado.alternativa === sel ? (
-      <Cartao tom={certa ? 'suave' : 'branco'} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }}>
+      <Cartao tom={certa ? 'destaque' : 'branco'} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, marginBottom: 10 }}>
         <Bolha icone={certa ? 'check' : 'refresh'} tamanho={36} />
         <Corpo style={{ flex: 1 }}>
           {certa ? 'Correto! ' + (resultado.res.resolucao?.[1] ?? '') : 'Ainda não. ' + (DICAS[questao.habilidade_id] ?? 'Tente de novo.')}
@@ -214,7 +214,7 @@ export function TelaQuestao({
         Confirmar e avançar
       </BotaoPrimario>
     ) : (
-      <BotaoPrimario carregando={carregando} desabilitado={!sel} onPress={() => onResponder(sel!, rascunho)}>
+      <BotaoPrimario carregando={carregando} desabilitado={!sel || !!errada} onPress={() => onResponder(sel!, rascunho)}>
         {reforco ? 'Confirmar' : 'Verificar resposta'}
       </BotaoPrimario>
     );
@@ -394,7 +394,7 @@ export function TelaExplicacao({
       </Cartao>
       <Cartao tom="suave">
         <Cabeca icone="swap-horiz" n={2} titulo="Substituindo o valor real" />
-        <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonte.titulo, fontSize: 28, textAlign: 'center', color: cor.texto }}>
+        <Text style={{ fontFamily: fonte.titulo, fontSize: 22, textAlign: 'center', color: cor.texto }}>
           {e.formula}
         </Text>
       </Cartao>
@@ -442,7 +442,7 @@ export function TelaSuperada({
             <View style={{ flex: 1, paddingBottom: i < passos.length - 1 ? 22 : 0 }}>
               <Text style={{ fontFamily: fonte.textoMedio, fontSize: 17, color: cor.texto }}>{t}</Text>
               {f ? (
-                <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonte.mono, fontSize: 20, color: cor.primaria }}>
+                <Text style={{ fontFamily: fonte.mono, fontSize: 17, color: cor.primaria }}>
                   {f}
                 </Text>
               ) : null}

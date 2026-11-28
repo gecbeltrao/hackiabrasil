@@ -32,12 +32,10 @@ export function Parabola({ largura = 360 }: { largura?: number }) {
   const chao = 100;
   const t1 = 100;
   const t2 = 260;
+  // y = chão − k·(x − t1)(t2 − x)
+  const y = (x: number) => chao - 0.0045 * 1.4 * (x - t1) * (t2 - x);
   const pontos: [number, number][] = [];
-  for (let x = 30; x <= 330; x += 10) {
-    // y = chão − k·(x − t1)(t2 − x)
-    const y = chao - 0.0045 * (x - t1) * (t2 - x) * 1.4;
-    pontos.push([x, y]);
-  }
+  for (let x = 30; x <= 330; x += 10) pontos.push([x, y(x)]);
   const formas = [
     gerador.line(20, chao, 340, chao, { stroke: cor.texto2, strokeWidth: 1, roughness: 0.6, strokeLineDash: [4, 6] }),
     gerador.curve(pontos, { stroke: cor.tinta, strokeWidth: 2.5, roughness: 0.8, seed: 3 }),
@@ -45,7 +43,7 @@ export function Parabola({ largura = 360 }: { largura?: number }) {
   return (
     <Svg width={largura} height={(largura / W) * H} viewBox={`0 0 ${W} ${H}`}>
       <Rabisco formas={formas} />
-      <Circle cx={180} cy={chao - 0.0063 * 80 * 80} r={6} fill={cor.primaria} />
+      <Circle cx={(t1 + t2) / 2} cy={y((t1 + t2) / 2)} r={6} fill={cor.primaria} />
       <Circle cx={t1} cy={chao} r={6} fill={cor.tinta} />
       <Circle cx={t2} cy={chao} r={6} fill={cor.tinta} />
       <SvgText fontFamily="Inter_500Medium" x={t1} y={chao + 24} fontSize={14} fill={cor.tinta} textAnchor="middle">
