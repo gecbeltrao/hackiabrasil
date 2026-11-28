@@ -253,13 +253,13 @@ export function Cartao({
 
 export function Bolha({ icone, tamanho = 52 }: { icone: Icone; tamanho?: number }) {
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-    <Rabiscado
-      style={{ width: tamanho, height: tamanho, alignItems: 'center', justifyContent: 'center' }}
-      traco={{ forma: 'circulo', fundo: cor.branco, semente: 5 }}
-    >
-      <MaterialIcons name={icone} size={tamanho * 0.48} color={cor.primaria} />
-    </Rabiscado>
+    <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Rabiscado
+        style={{ width: tamanho, height: tamanho, alignItems: 'center', justifyContent: 'center' }}
+        traco={{ forma: 'circulo', fundo: cor.branco, semente: 5 }}
+      >
+        <MaterialIcons name={icone} size={tamanho * 0.48} color={cor.primaria} />
+      </Rabiscado>
     </View>
   );
 }
@@ -313,7 +313,11 @@ export function BotaoPrimario({
         ) : (
           <>
             <Text style={[s.botaoTexto, desabilitado && { color: cor.texto2 }]}>{children}</Text>
-            {seta ? <MaterialIcons name="arrow-forward" size={22} color={desabilitado ? cor.texto2 : cor.branco} /> : null}
+            {seta ? (
+              <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <MaterialIcons name="arrow-forward" size={22} color={desabilitado ? cor.texto2 : cor.branco} />
+              </View>
+            ) : null}
           </>
         )}
       </Rabiscado>
