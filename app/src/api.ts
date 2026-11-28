@@ -1,9 +1,10 @@
 // Cliente da API, nos formatos do CONTRATO.md.
 // USE_MOCK = true: respostas falsas que reproduzem o roteiro da Ana.
 // USE_MOCK = false: chama o backend real em API_URL.
+// Sem mexer no código: EXPO_PUBLIC_USE_MOCK=false EXPO_PUBLIC_API_URL=http://<ip>:8000 npx expo start
 
-export const USE_MOCK = true;
-export const API_URL = 'http://localhost:8000';
+export const USE_MOCK = (process.env.EXPO_PUBLIC_USE_MOCK ?? 'true') !== 'false';
+export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
 
 // ---------- Tipos ----------
 
@@ -43,6 +44,7 @@ export interface ResponderReq {
   questao_id: string;
   alternativa_id: string;
   resolucao?: string;
+  analise_id?: string; // foto da resolução enviada antes (POST /resolucao/foto)
 }
 export interface Explicacao {
   diagnostico: string;
