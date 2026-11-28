@@ -136,10 +136,19 @@ O alerta aparece quando a mesma lacuna atinge **≥ 30% da turma**. A contagem �
 
 ---
 
-## Rotas menores (só se sobrar tempo)
-- `GET /prerequisitos?assunto=...`: **modo livre**. Para `funcao_2grau`, devolve o mapa feito à mão; para outros assuntos, a IA gera na hora.
-- `POST /modelos`: tela simples da professora para anexar um modelo de questão (`habilidade_id`, `a`, `b`, `c`, `contexto_base`).
-- `GET /aluno/{id}`: detalhe do aluno no painel. Dá para começar só com os dados de `/painel`.
+## Rotas menores (implementadas, dados do Postgres)
+- `GET /prerequisitos?assunto=...`: **modo livre**. Pré-requisitos diretos do mapa revisado (catálogo BNCC + títulos do banco). Assunto fora do mapa = 404.
+- `GET /assuntos`: assuntos do estudo livre, cada um com os pré-requisitos.
+- `POST /modelos/previa`: alternativas pelo SymPy para `a`, `b`, `c` (não grava). Modelo inválido = 422.
+- `POST /modelos`: a professora publica um modelo (`habilidade_id`, `a`, `b`, `c`, `contexto_base`, `turma_id`). O `/questao` dos alunos da turma passa a usá-lo.
+- `GET /aluno/{id}`: detalhe do aluno (questões feitas, taxa de acerto, status por pré-requisito, lacunas abertas, atividades da turma).
+
+## Contas e professora (demo, sem senha)
+- `POST /login` `{ "login": "mariana@adaptia.demo" }` → `{ perfil: "professor" | "aluno", id, nome, gostos, turma_id, assunto }`. Não achou = 404.
+- `GET /professor/{id}`: turmas da professora, com total de alunos e alertas de cada uma.
+- `POST /turmas` `{ professor_id, nome, ano, assunto? }` → `{ id, nome, codigo, assunto }` (código gerado, ex.: `MAT14K`).
+
+`/painel` também devolve extras: `turma.codigo`, `turma.assunto_titulo`; em `alertas`, `habilidade_base`, `evidencia`, `raciocinio`, `acao`, `passos`; em `alunos`, `questoes_feitas` e `habilidades` (status por pré-requisito). O status vem da memória do aluno (`domina` / `aprendendo` / `travado`); sem registro conta como `aprendendo`.
 
 ---
 

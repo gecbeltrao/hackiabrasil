@@ -6,7 +6,7 @@
 //   GET  /resolucao/{id}                                                  -> Analise
 import { Platform } from 'react-native';
 
-import { API_URL, USE_MOCK, type Lacuna } from './api';
+import { API_URL, type Lacuna } from './api';
 
 export type StatusAnalise = 'processando' | 'pronta' | 'erro';
 
@@ -54,34 +54,4 @@ async function consultarReal(analise_id: string): Promise<Analise> {
   return r.json();
 }
 
-// ---------- Mock (caderno da Ana: errou o sinal de −b) ----------
-
-const prontoEm: Record<string, number> = {};
-
-const mock = {
-  async enviarFoto(req: EnviarFotoReq): Promise<Analise> {
-    await new Promise((r) => setTimeout(r, 700));
-    const id = `an-${req.questao_id}-${Date.now()}`;
-    prontoEm[id] = Date.now() + 4000; // finge o tempo do Devin
-    return { analise_id: id, status: 'processando' };
-  },
-  async consultar(analise_id: string): Promise<Analise> {
-    if (Date.now() < (prontoEm[analise_id] ?? 0)) return { analise_id, status: 'processando' };
-    return {
-      analise_id,
-      status: 'pronta',
-      passos: [
-        { n: 1, texto: 't² − 5t + 6 = 0', correto: true },
-        { n: 2, texto: 'a = 1, b = −5, c = 6', correto: true },
-        { n: 3, texto: 'Δ = 25 − 24 = 1', correto: true },
-        { n: 4, texto: 't = (−5 ± 1) / 2', correto: false },
-        { n: 5, texto: 't = −2 e t = −3', correto: false },
-      ],
-      erro: { passo: 4, descricao: 'Você usou −b = −5. Como b = −5, o oposto é −(−5) = +5.', lacuna: 'sinal_menos_b' },
-    };
-  },
-};
-
-export const apiFoto = USE_MOCK
-  ? mock
-  : { enviarFoto: enviarFotoReal, consultar: consultarReal };
+export const apiFoto = { enviarFoto: enviarFotoReal, consultar: consultarReal };

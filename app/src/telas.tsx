@@ -1,7 +1,7 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Pressable, Text, View } from 'react-native';
-import { Lacuna, Questao, ResponderRes } from './api';
+import { exibirExpressao, Lacuna, Questao, ResponderRes } from './api';
 import { Parabola, QuadroErro, RetaInversao, ROTEIROS } from './desenhos';
 import { FotoResolucao } from './foto';
 import { Tema, TEMAS } from './temas';
@@ -235,7 +235,7 @@ export function TelaQuestao({
       <Topo
         esquerda="close"
         onEsquerda={onFechar}
-        centro={reforco ? <Etiqueta tom="branco">● Reforço rápido · 1 min</Etiqueta> : 'Função do 2º grau'}
+        centro={reforco ? <Etiqueta tom="branco">● Reforço rápido · 1 min</Etiqueta> : (questao.titulo ?? 'Questão')}
       />
       <Progresso valor={reforco ? 0.55 : 0.2} />
       {reforco ? null : <Sobretitulo>Personalizada · {tema.nome}</Sobretitulo>}
@@ -251,19 +251,21 @@ export function TelaQuestao({
         {reforco ? (
           <>
             <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 22, color: cor.texto }}>{questao.enunciado}</Text>
-            <Caixinha>
-              <Mono grande>{questao.expressao}</Mono>
-            </Caixinha>
+            {questao.expressao ? (
+              <Caixinha>
+                <Mono grande>{exibirExpressao(questao)}</Mono>
+              </Caixinha>
+            ) : null}
           </>
         ) : (
           <>
-            <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 24, color: cor.texto }}>{questao.expressao}</Text>
+            <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 24, color: cor.texto }}>{exibirExpressao(questao)}</Text>
             <Corpo>{questao.enunciado}</Corpo>
           </>
         )}
       </Cartao>
 
-      {!reforco || questao.habilidade_id === 'regra_sinais' ? (
+      {(!reforco && questao.habilidade_id === 'funcao_2grau') || (reforco && questao.habilidade_id === 'regra_sinais') ? (
         <Cartao tom="suave" style={{ alignItems: 'center' }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch' }}>
             <Text style={{ fontFamily: fonte.texto, color: cor.texto2 }}>
@@ -369,12 +371,14 @@ function Cabeca({ icone, n, titulo }: { icone: Icone; n: number; titulo: string 
 
 export function TelaExplicacao({
   res,
+  expressao,
   tema,
   onVoltar,
   onPraticar,
   carregando,
 }: {
   res: ResponderRes;
+  expressao?: string; // expressão da questão errada, para saber se o quadro vale
   tema: Tema;
   onVoltar: () => void;
   onPraticar: () => void;
@@ -400,7 +404,7 @@ export function TelaExplicacao({
       </Cartao>
       <Cartao tom="suave">
         <Cabeca icone="swap-horiz" n={2} titulo="Substituindo o valor real" />
-        {res.lacuna ? (
+        {res.lacuna && ehQuestaoDoQuadro(expressao) ? (
           <QuadroAnimado key={res.lacuna} lacuna={res.lacuna} />
         ) : (
           <Text style={{ fontFamily: fonte.titulo, fontSize: 22, textAlign: 'center', color: cor.texto }}>
@@ -414,6 +418,13 @@ export function TelaExplicacao({
       </Cartao>
     </Tela>
   );
+}
+
+// Os quadros foram escritos para t² − 5t + 6 = 0; outra questão usa a fórmula em texto.
+function ehQuestaoDoQuadro(expressao?: string) {
+  if (!expressao) return false;
+  const e = expressao.replace(/\s/g, '').replace(/=0$/, '').replace(/[a-z]/g, 'x');
+  return e === 'x**2-5*x+6';
 }
 
 // Quadro que se desenha sozinho, uma etapa a cada ~1 s; "ver de novo" recomeça.
@@ -555,7 +566,7 @@ export function TelaRetorno({
       <Progresso valor={1} />
       <Sobretitulo>Personalizada · {tema.nome}</Sobretitulo>
       <Titulo>{questao.titulo ?? 'Questão'}</Titulo>
-      <Text style={{ fontFamily: fonte.texto, fontSize: 16, color: cor.texto2, marginTop: -12 }}>{questao.expressao}</Text>
+      <Text style={{ fontFamily: fonte.texto, fontSize: 16, color: cor.texto2, marginTop: -12 }}>{exibirExpressao(questao)}</Text>
       <Cartao tom="destaque" style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
         <Bolha icone="check" tamanho={60} />
         <View style={{ flex: 1 }}>
