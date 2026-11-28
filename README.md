@@ -1,7 +1,31 @@
 # lacuna.AI — HackIA Brasil
 
-Plataforma de ensino adaptativo: descobre o pré-requisito que falta ao aluno,
-revisa a base com os gostos dele e avisa o professor sobre a turma.
+![lacuna.AI](logo-lacuna.svg)
+
+**A IA que acha o que falta no seu raciocínio.** Plataforma de ensino adaptativo: descobre o pré-requisito
+que falta ao aluno, revisa a base com os gostos dele e avisa o professor sobre a turma.
+
+## A demo em 1 minuto
+
+1. **Aluno cria a conta** e escolhe os gostos (futebol, música, games…).
+2. **Entra na turma** (`MAT10A`) e recebe uma questão do assunto da turma (equação do 2º grau),
+   **escrita pelo Devin** com o tema que ele curte.
+3. **Fotografa a resolução no caderno.** O Devin lê a foto e aponta o passo onde o raciocínio quebrou
+   (ex.: regra de sinais no −b).
+4. **Explicação na lousa:** a regra e um **quadro animado** que risca o que ele escreveu e mostra a conta certa.
+5. **Reforço:** uma questão do pré-requisito (regra de sinais). Acertou, **volta para o 2º grau**.
+6. **Professora** vê no painel quantos alunos da turma travaram na mesma lacuna (ex.: 22 de 38).
+
+### Rodar a demo com um comando
+
+Com o Docker Desktop aberto, na raiz do repositório:
+
+```bash
+docker compose up -d --build   # banco + API + site
+```
+
+Abra **http://localhost:8080**. A chave do Devin vai em `backend/.env` (veja *Chave do Devin* abaixo);
+para acompanhar a IA ao vivo: `docker compose logs -f api`. Para zerar o banco: `docker compose down -v`.
 
 ```
 app/       Expo (React Native + TypeScript), Expo Router em app/src/app
@@ -102,6 +126,10 @@ E-mail repetido (de aluno ou professora) dá "Esse e-mail já tem conta. Use Ent
   demorar mais, usa o texto pronto.
 - **Foto da resolução (OCR):** na questão, "Fotografar minha resolução". O Devin lê o caderno (~10 s) e aponta o
   primeiro passo errado. O gabarito é sempre do SymPy, nunca da IA.
+- **Quadro da explicação:** não é desenhado pela IA. O app lê a, b e c da equação do SymPy e monta, para cada
+  lacuna (sinal do −b, sinal no Δ, divisão por 2a), um quadro em 4 etapas: o que o aluno escreveu → risco vermelho
+  → seta para o certo → conta grifada (`montarRoteiro` em `app/src/desenhos.tsx`). Fora do 2º grau, ou quando o erro
+  não se aplica (b = 0, Δ < 0), aparece a fórmula em texto.
 
 ## Problemas comuns
 
@@ -143,7 +171,8 @@ Os testes usam um banco falso e **nunca chamam o Devin de verdade**. Para testar
 - `src/api.ts`, `src/api-foto.ts`: cliente da API (URL em `app/.env`) e envio da foto
 - `src/foto.tsx`: câmera abaixo das alternativas e resultado do OCR
 - `src/sessao.ts`: conta logada (aluno ou professora), guardada no navegador
-- `src/theme.ts`, `src/ui.tsx`, `src/desenhos.tsx`: identidade de caderno (ver `docs/DESIGN.md`)
+- `src/theme.ts`, `src/ui.tsx`, `src/desenhos.tsx`: identidade de caderno (ver `docs/DESIGN.md`); em `desenhos.tsx`
+  também ficam a logo (`LogoLacuna`) e o quadro animado da explicação (`QuadroErro`, `montarRoteiro`)
 - `src/ui-extra.tsx`: peças extras na mesma identidade (abas, linhas de lista, status)
 - `src/telas-aluno.tsx`, `src/telas-professor.tsx`: demais telas
 - `src/app/`: rotas (cada arquivo é uma tela)
