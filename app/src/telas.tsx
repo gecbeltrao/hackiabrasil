@@ -1,8 +1,8 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Pressable, Text, View } from 'react-native';
-import { exibirExpressao, Lacuna, Questao, ResponderRes } from './api';
-import { Parabola, QuadroErro, RetaInversao, ROTEIROS } from './desenhos';
+import { exibirExpressao, Questao, ResponderRes } from './api';
+import { montarRoteiro, Parabola, QuadroErro, RetaInversao, Roteiro } from './desenhos';
 import { FotoResolucao } from './foto';
 import { Tema, TEMAS } from './temas';
 import { cor, fonte } from './theme';
@@ -385,6 +385,8 @@ export function TelaExplicacao({
   carregando: boolean;
 }) {
   const e = res.explicacao!;
+  // Quadro calculado da equação; sem lacuna ou equação reconhecida, fica a fórmula em texto.
+  const roteiro = res.lacuna ? montarRoteiro(res.lacuna, expressao) : null;
   return (
     <Tela
       rodape={
@@ -404,8 +406,8 @@ export function TelaExplicacao({
       </Cartao>
       <Cartao tom="suave">
         <Cabeca icone="swap-horiz" n={2} titulo="Substituindo o valor real" />
-        {res.lacuna && ehQuestaoDoQuadro(expressao) ? (
-          <QuadroAnimado key={res.lacuna} lacuna={res.lacuna} />
+        {roteiro ? (
+          <QuadroAnimado key={res.lacuna} roteiro={roteiro} />
         ) : (
           <Text style={{ fontFamily: fonte.titulo, fontSize: 22, textAlign: 'center', color: cor.texto }}>
             {e.formula}
@@ -420,16 +422,9 @@ export function TelaExplicacao({
   );
 }
 
-// Os quadros foram escritos para t² − 5t + 6 = 0; outra questão usa a fórmula em texto.
-function ehQuestaoDoQuadro(expressao?: string) {
-  if (!expressao) return false;
-  const e = expressao.replace(/\s/g, '').replace(/=0$/, '').replace(/[a-z]/g, 'x');
-  return e === 'x**2-5*x+6';
-}
-
 // Quadro que se desenha sozinho, uma etapa a cada ~1 s; "ver de novo" recomeça.
 const ETAPAS_QUADRO = 4;
-function QuadroAnimado({ lacuna }: { lacuna: Lacuna }) {
+function QuadroAnimado({ roteiro }: { roteiro: Roteiro }) {
   const [etapa, setEtapa] = useState(0);
   const [largura, setLargura] = useState(0);
   // Quem pediu menos movimento vê o quadro já pronto.
@@ -452,10 +447,10 @@ function QuadroAnimado({ lacuna }: { lacuna: Lacuna }) {
       style={{ width: '100%', alignItems: 'center', gap: 4 }}
       onLayout={(e) => setLargura(Math.min(300, e.nativeEvent.layout.width))}
     >
-      <View accessible accessibilityRole="image" accessibilityLabel={ROTEIROS[lacuna].resumo}>
+      <View accessible accessibilityRole="image" accessibilityLabel={roteiro.resumo}>
         <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {largura > 0 ? (
-            <QuadroErro lacuna={lacuna} etapa={etapa} largura={largura} />
+            <QuadroErro roteiro={roteiro} etapa={etapa} largura={largura} />
           ) : (
             <View style={{ width: 300, maxWidth: '100%', aspectRatio: 360 / 250 }} />
           )}

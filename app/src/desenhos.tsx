@@ -105,14 +105,13 @@ export function RetaInversao({ n = 8, largura = 360 }: { n?: number; largura?: n
 
 // Quadro da explicação: aparece em etapas, como alguém explicando no quadro.
 // 1) o que vale e o que o aluno escreveu · 2) risca o errado · 3) seta até o certo
-// 4) a conta certa grifada. Um roteiro por lacuna; a IA não desenha nada.
+// 4) a conta certa grifada. O roteiro é calculado da equação; a IA não desenha nada.
 
-interface Roteiro {
+export interface Roteiro {
   topo: string; // linha de cima: o que se sabe
   rotulo: string; // começo da linha do meio
   rotuloX: number; // onde o rótulo termina
   errado: string; // o que o aluno escreveu
-  erradoLarg: number; // largura aproximada do errado (para o risco)
   seta: string; // rótulo da seta
   regra: string; // regra em letra menor
   final: string; // a conta certa, grifada
@@ -121,62 +120,121 @@ interface Roteiro {
   resumo: string; // o quadro em texto, para leitor de tela
 }
 
-// Roteiros da questão-exemplo t² − 5t + 6 = 0 (a = 1, b = −5, c = 6).
-// Record garante, na compilação, um roteiro para cada lacuna nova.
-export const ROTEIROS: Record<Lacuna, Roteiro> = {
-  delta_sinal: {
-    topo: 'Δ = b² − 4·a·c',
-    rotulo: '−4ac =',
-    rotuloX: 150,
-    errado: '+24',
-    erradoLarg: 50,
-    seta: '− com + dá −',
-    certo: '−24',
-    regra: '−4·1·6 = −24',
-    final: 'Δ = 25 − 24 = 1',
-    resumo: 'Você escreveu −4ac = +24, mas menos vezes mais dá menos: −4·1·6 = −24. Conta certa: Δ = 25 − 24 = 1.',
-  },
-  sinal_menos_b: {
-    topo: 'b = −5',
-    rotulo: '−b =',
-    rotuloX: 176,
-    errado: '−5',
-    erradoLarg: 46,
-    seta: 'oposto',
-    certo: '+5',
-    regra: '−(−5) = +5',
-    final: 't = (5 ± 1) / 2 → 3 ou 2',
-    resumo: 'Você escreveu −b = −5, mas o oposto de −5 é +5. Conta certa: t = (5 ± 1) / 2, que dá 3 ou 2.',
-  },
-  divide_so_raiz: {
-    topo: 't = (−b ± √Δ) / 2a',
-    rotulo: 't =',
-    rotuloX: 78,
-    errado: '5 ± 1/2',
-    erradoLarg: 104,
-    seta: 'o 2 divide tudo',
-    fracao: { cima: '5 ± 1', baixo: '2' },
-    regra: '(5 + 1)/2   e   (5 − 1)/2',
-    final: 't = (5 ± 1) / 2 → 3 ou 2',
-    resumo: 'Você escreveu 5 ± 1/2, dividindo só a raiz. O 2 divide o numerador inteiro: t = (5 ± 1) / 2, que dá 3 ou 2.',
-  },
+// ---- números com o sinal de menos tipográfico ----
+const num = (n: number) => {
+  const t = Number.isInteger(n) ? String(Math.abs(n)) : String(Math.abs(Math.round(n * 100) / 100)).replace('.', ',');
+  return n < 0 ? `−${t}` : t;
 };
+const comSinal = (n: number) => (n < 0 ? num(n) : `+${num(n)}`);
+const entreParenteses = (n: number) => (n < 0 ? `(${num(n)})` : num(n));
 
-export function QuadroErro({
-  lacuna,
-  etapa,
-  largura = 360,
-}: {
-  lacuna: Lacuna;
-  etapa: number;
-  largura?: number;
-}) {
+interface Equacao {
+  a: number;
+  b: number;
+  c: number;
+  v: string; // a incógnita (x, t…)
+}
+
+/** Lê a·v² + b·v + c da notação do SymPy (x**2 - 5*x + 6). Devolve null se não for isso. */
+export function lerEquacao(expressao?: string): Equacao | null {
+  if (!expressao) return null;
+  const e = expressao.replace(/\s/g, '').replace(/−/g, '-').replace(/=0$/, '');
+  const v = e.match(/[a-z]/)?.[0];
+  if (!v || /[a-z]/.test(e.split(v).join(''))) return null; // só uma incógnita
+  const coef = (s: string) => (s === '' || s === '+' ? 1 : s === '-' ? -1 : Number(s));
+  let a = 0;
+  let b = 0;
+  let c = 0;
+  for (const termo of e.match(/[+-]?[^+-]+/g) ?? []) {
+    const quad = termo.match(new RegExp(`^([+-]?\\d*)\\*?${v}\\*\\*2$`));
+    const lin = termo.match(new RegExp(`^([+-]?\\d*)\\*?${v}$`));
+    if (quad) a += coef(quad[1]);
+    else if (lin) b += coef(lin[1]);
+    else if (/^[+-]?\d+$/.test(termo)) c += Number(termo);
+    else return null;
+  }
+  if (!a || ![a, b, c].every(Number.isInteger)) return null;
+  return { a, b, c, v };
+}
+
+/** Monta o roteiro do erro para a equação. null quando o erro não cabe nela (ex.: b = 0). */
+export function montarRoteiro(lacuna: Lacuna, expressao?: string): Roteiro | null {
+  const eq = lerEquacao(expressao);
+  if (!eq) return null;
+  const { a, b, c, v } = eq;
+  const delta = b * b - 4 * a * c;
+  if (delta < 0) return null;
+  const raiz = Math.sqrt(delta);
+  const exata = Number.isInteger(raiz);
+  const rq = exata ? num(raiz) : `√${delta}`;
+  const den = 2 * a;
+  const cima = `${num(-b)} ± ${rq}`;
+  let raizes = '';
+  if (exata) {
+    const r1 = (-b + raiz) / den;
+    const r2 = (-b - raiz) / den;
+    raizes = r1 === r2 ? num(r1) : `${num(r1)} ou ${num(r2)}`;
+  }
+  const solucao = den === 1 ? cima : `(${cima}) / ${num(den)}`;
+  const final = `${v} = ${solucao}${raizes ? ` → ${raizes}` : ''}`;
+  const finalFala = `${v} = ${solucao}${raizes ? `, que dá ${raizes}` : ''}`;
+
+  if (lacuna === 'sinal_menos_b') {
+    if (b === 0) return null;
+    return {
+      topo: `b = ${num(b)}`,
+      rotulo: '−b =',
+      rotuloX: 176,
+      errado: num(b),
+      seta: 'oposto',
+      certo: comSinal(-b),
+      regra: `−${entreParenteses(b)} = ${comSinal(-b)}`,
+      final,
+      resumo: `Você escreveu −b = ${num(b)}, mas o oposto de ${num(b)} é ${comSinal(-b)}. Conta certa: ${finalFala}.`,
+    };
+  }
+  if (lacuna === 'delta_sinal') {
+    if (c === 0) return null;
+    const m = -4 * a * c;
+    const regra = `−4·${entreParenteses(a)}·${entreParenteses(c)} = ${num(m)}`;
+    return {
+      topo: 'Δ = b² − 4·a·c',
+      rotulo: '−4ac =',
+      rotuloX: 150,
+      errado: comSinal(-m),
+      seta: a * c > 0 ? '− com + dá −' : '− com − dá +',
+      certo: comSinal(m),
+      regra,
+      final: `Δ = ${b * b} ${m < 0 ? '−' : '+'} ${Math.abs(m)} = ${num(delta)}`,
+      resumo: `Você escreveu −4ac = ${comSinal(-m)}, mas ${regra}. Conta certa: Δ = ${num(delta)}.`,
+    };
+  }
+  // divide_so_raiz: em equações com a = 1 o 2 ainda divide tudo
+  return {
+    topo: `${v} = (−b ± √Δ) / 2a`,
+    rotulo: `${v} =`,
+    rotuloX: 78,
+    errado: `${num(-b)} ± ${rq}/${num(den)}`,
+    seta: `o ${num(den)} divide tudo`,
+    fracao: { cima, baixo: num(den) },
+    regra: exata ? `(${num(-b)} + ${rq})/${num(den)}   e   (${num(-b)} − ${rq})/${num(den)}` : `divida −b e √Δ por ${num(den)}`,
+    final,
+    resumo: `Você escreveu ${num(-b)} ± ${rq}/${num(den)}, dividindo só a raiz. O ${num(den)} divide o numerador inteiro: ${finalFala}.`,
+  };
+}
+
+// Kalam ocupa ~0,52 da altura por caractere: encolhe a fonte até caber na largura.
+const caber = (texto: string, base: number, largura: number) => Math.min(base, largura / Math.max(1, texto.length * 0.52));
+
+export function QuadroErro({ roteiro: r, etapa, largura = 360 }: { roteiro: Roteiro; etapa: number; largura?: number }) {
   const W = 360;
   const H = 250;
-  const r = ROTEIROS[lacuna];
-  const x0 = r.rotuloX + 14; // início do errado
-  const x1 = x0 + r.erradoLarg; // fim do errado
   const alvo = 292; // centro do certo / da fração
+  const x0 = r.rotuloX + 14; // início do errado
+  const fsErrado = caber(r.errado, 30, alvo - 50 - x0);
+  const x1 = x0 + r.errado.length * fsErrado * 0.52; // fim do errado
+  const fsFracao = caber(r.fracao?.cima ?? '', 26, 120);
+  const meiaBarra = Math.max(30, ((r.fracao?.cima.length ?? 0) * fsFracao * 0.52) / 2 + 8);
   const formas = [
     // 2: risco vermelho em cima do que o aluno escreveu
     etapa >= 2 && gerador.line(x0 - 4, 100, x1 + 4, 90, { stroke: cor.erro, strokeWidth: 2.5, roughness: 1, seed: 11 }),
@@ -200,7 +258,9 @@ export function QuadroErro({
         { stroke: cor.primaria, strokeWidth: 2.5, roughness: 0.6, seed: 14 },
       ),
     // 3 (divisão): traço de fração cobrindo o numerador inteiro
-    etapa >= 3 && r.fracao && gerador.line(alvo - 44, 98, alvo + 44, 96, { stroke: cor.primaria, strokeWidth: 3, roughness: 0.8, seed: 16 }),
+    etapa >= 3 &&
+      r.fracao &&
+      gerador.line(alvo - meiaBarra, 98, alvo + meiaBarra, 96, { stroke: cor.primaria, strokeWidth: 3, roughness: 0.8, seed: 16 }),
     // 4: marca-texto na conta certa
     etapa >= 4 && gerador.line(40, 214, 320, 214, { stroke: cor.marcaTexto, strokeWidth: 10, roughness: 1.5, seed: 15 }),
   ].filter(Boolean) as Forma[];
@@ -209,13 +269,13 @@ export function QuadroErro({
       <Rabisco formas={formas} />
       {etapa >= 1 ? (
         <>
-          <SvgText fontFamily="Kalam_400Regular" x={180} y={30} fontSize={22} fill={cor.tinta} textAnchor="middle">
+          <SvgText fontFamily="Kalam_400Regular" x={180} y={30} fontSize={caber(r.topo, 22, 330)} fill={cor.tinta} textAnchor="middle">
             {r.topo}
           </SvgText>
           <SvgText fontFamily="Kalam_700Bold" x={r.rotuloX} y={106} fontSize={30} fill={cor.tinta} textAnchor="end">
             {r.rotulo}
           </SvgText>
-          <SvgText fontFamily="Kalam_700Bold" x={x0} y={106} fontSize={30} fill={etapa >= 2 ? cor.erro : cor.tinta}>
+          <SvgText fontFamily="Kalam_700Bold" x={x0} y={106} fontSize={fsErrado} fill={etapa >= 2 ? cor.erro : cor.tinta}>
             {r.errado}
           </SvgText>
         </>
@@ -231,13 +291,13 @@ export function QuadroErro({
             {r.seta}
           </SvgText>
           {r.certo ? (
-            <SvgText fontFamily="Kalam_700Bold" x={alvo} y={110} fontSize={34} fill={cor.primaria} textAnchor="middle">
+            <SvgText fontFamily="Kalam_700Bold" x={alvo} y={110} fontSize={caber(r.certo, 34, 110)} fill={cor.primaria} textAnchor="middle">
               {r.certo}
             </SvgText>
           ) : null}
           {r.fracao ? (
             <>
-              <SvgText fontFamily="Kalam_700Bold" x={alvo} y={90} fontSize={26} fill={cor.primaria} textAnchor="middle">
+              <SvgText fontFamily="Kalam_700Bold" x={alvo} y={90} fontSize={fsFracao} fill={cor.primaria} textAnchor="middle">
                 {r.fracao.cima}
               </SvgText>
               <SvgText fontFamily="Kalam_700Bold" x={alvo} y={124} fontSize={26} fill={cor.primaria} textAnchor="middle">
@@ -245,13 +305,13 @@ export function QuadroErro({
               </SvgText>
             </>
           ) : null}
-          <SvgText fontFamily="Kalam_400Regular" x={180} y={166} fontSize={20} fill={cor.texto2} textAnchor="middle">
+          <SvgText fontFamily="Kalam_400Regular" x={180} y={166} fontSize={caber(r.regra, 20, 330)} fill={cor.texto2} textAnchor="middle">
             {r.regra}
           </SvgText>
         </>
       ) : null}
       {etapa >= 4 ? (
-        <SvgText fontFamily="Kalam_700Bold" x={180} y={208} fontSize={24} fill={cor.tinta} textAnchor="middle">
+        <SvgText fontFamily="Kalam_700Bold" x={180} y={208} fontSize={caber(r.final, 24, 320)} fill={cor.tinta} textAnchor="middle">
           {r.final}
         </SvgText>
       ) : null}
