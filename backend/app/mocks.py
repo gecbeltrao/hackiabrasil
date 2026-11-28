@@ -89,9 +89,24 @@ _QUESTOES: dict[str, QuestaoOut] = {
             Alternativa(id="D", texto="−6"),
         ],
     ),
+    "fracoes": QuestaoOut(
+        questao_id="qb2",
+        habilidade_id="fracoes",
+        enunciado="O time fez 5 gols num jogo e 1 no outro. Qual a média de gols por jogo?",
+        expressao="(5 + 1) / 2",
+        alternativas=[
+            Alternativa(id="A", texto="3"),
+            Alternativa(id="B", texto="5,5"),
+            Alternativa(id="C", texto="6"),
+            Alternativa(id="D", texto="2,5"),
+        ],
+    ),
 }
 
-_GABARITO = {QUESTAO_ORIGINAL: "A", QUESTAO_BASE: "A"}
+_GABARITO = {QUESTAO_ORIGINAL: "A", QUESTAO_BASE: "A", "qb2": "A"}
+
+# Questão de base -> lacuna cuja explicação é repetida se o aluno errar a base.
+_BASES = {QUESTAO_BASE: "sinal_menos_b", "qb2": "divide_so_raiz"}
 
 
 def entrar(dados: EntrarIn) -> EntrarOut:
@@ -113,19 +128,21 @@ def responder(dados: ResponderIn) -> ResponderOut | None:
         raise ValueError(f"Alternativa '{dados.alternativa_id}' não existe")
 
     if dados.alternativa_id == gabarito:
-        if dados.questao_id == QUESTAO_BASE:
+        if dados.questao_id in _BASES:
             return ResponderOut(correta=True, proximo=Proximo(tipo="voltar", questao_id=QUESTAO_ORIGINAL))
         return ResponderOut(correta=True, proximo=Proximo(tipo="avancar"))
 
-    if dados.questao_id == QUESTAO_BASE:
+    if dados.questao_id in _BASES:
         # Errou a questão da base: não é um erro de Bhaskara (lacuna None); reexplica a
         # base e passa outra questão dela, mantendo a volta.
+        lacuna_origem = _BASES[dados.questao_id]
+        base, explicacao = _LACUNAS[lacuna_origem]
         return ResponderOut(
             correta=False,
-            habilidade_base="regra_sinais",
-            explicacao=_LACUNAS["sinal_menos_b"][1],
-            desenho="sinal_menos_b",
-            proximo=Proximo(tipo="questao_base", habilidade_id="regra_sinais", voltar_para=QUESTAO_ORIGINAL),
+            habilidade_base=base,
+            explicacao=explicacao,
+            desenho=lacuna_origem,
+            proximo=Proximo(tipo="questao_base", habilidade_id=base, voltar_para=QUESTAO_ORIGINAL),
         )
 
     lacuna = _ALTERNATIVAS_Q1[dados.alternativa_id]

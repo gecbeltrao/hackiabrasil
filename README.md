@@ -1,23 +1,20 @@
 # hackiabrasil — Plataforma de Ensino Adaptativo
 
-Esqueleto do projeto (HackIA Brasil · Track Educação). Rotas e telas existem, mas a lógica está marcada com `TODO` / `501`.
+HackIA Brasil · Track Educação. O contrato entre front e back está em `CONTRATO.md`.
 
 ## Stack
 
-- **Front** (`app/`): React Native + TypeScript com Expo e Expo Router (celular + web para o telão), react-native-svg e rough.js.
+- **Front** (`app/`): React Native + TypeScript com Expo (celular + web para o telão), react-native-svg e rough.js.
 - **Back** (`backend/`): FastAPI + Pydantic + SymPy + API do Devin.
 - **Banco** (`supabase/`): Supabase (Postgres), sem autenticação na demo.
 
 ## Estrutura
 
 ```
-app/src/app/            telas (Expo Router: cada arquivo é uma rota)
-  index.tsx             escolha aluno / professor
-  aluno/                entrar, questao, livre
-  professor/            index, turma/[turmaId] (painel), modelo, aluno/[alunoId]
-app/src/api/            cliente HTTP do backend + tipos
-app/src/components/     Tela, RoughRect (exemplo rough.js + svg)
-app/src/lib/supabase.ts cliente Supabase (Realtime)
+app/App.tsx             navegação entre as telas do aluno
+app/src/telas.tsx       telas do aluno (identificação, interesses, turma, questão, diagnóstico, explicação, superada, retorno)
+app/src/api.ts          cliente do backend + tipos do contrato (USE_MOCK liga o mock)
+app/src/desenhos.tsx    desenhos rough.js por lacuna
 
 backend/main.py         app FastAPI
 backend/app/routers/    rotas do CONTRATO.md (/entrar, /questao, /responder, /turma/{id}/painel)
@@ -50,10 +47,9 @@ App:
 ```powershell
 cd app
 npm install
-copy .env.example .env
 npx expo start
 ```
 
-No Expo, aperte `w` para abrir a versão web (telão) ou leia o QR code com o Expo Go no celular. No celular, `EXPO_PUBLIC_API_URL` precisa apontar para o IP da máquina, não para `localhost`.
+No Expo, aperte `w` para abrir a versão web (telão) ou leia o QR code com o Expo Go no celular. Para usar o backend real, ponha `USE_MOCK = false` em `app/src/api.ts`; no celular, `API_URL` precisa apontar para o IP da máquina, não para `localhost`.
 
 Banco: aplique `supabase/migrations/*.sql` no projeto Supabase (SQL Editor ou `supabase db push`).

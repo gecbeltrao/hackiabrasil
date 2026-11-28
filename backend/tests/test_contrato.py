@@ -96,6 +96,14 @@ def test_cada_alternativa_errada_e_um_erro_conhecido(alternativa, lacuna, base):
     assert corpo["habilidade_base"] == base
 
 
+@pytest.mark.parametrize("alternativa", ["B", "C", "D"])
+def test_toda_base_sugerida_tem_questao_e_volta(alternativa):
+    erro = _responder("q1", alternativa)
+    base = client.post("/questao", json={"aluno_id": "a1", "habilidade_id": erro["proximo"]["habilidade_id"]})
+    assert base.status_code == 200
+    assert _responder(base.json()["questao_id"], "A")["proximo"] == {"tipo": "voltar", "questao_id": "q1"}
+
+
 def test_errar_questao_base_repete_a_base_sem_lacuna_de_bhaskara():
     corpo = _responder("qb1", "B")
     assert corpo["correta"] is False

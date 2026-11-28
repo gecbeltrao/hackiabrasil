@@ -1,5 +1,5 @@
 """Modelos Pydantic: o contrato com o app (CONTRATO.md).
-Espelhado em app/src/api/types.ts — mantenha os dois em sincronia."""
+Espelhado nos tipos de app/src/api.ts — mantenha os dois em sincronia."""
 
 from typing import Literal
 
@@ -74,7 +74,7 @@ class Proximo(BaseModel):
 
     @model_validator(mode="after")
     def _campos_do_tipo(self) -> "Proximo":
-        """Garante as combinações que o app espera (união discriminada em types.ts)."""
+        """Garante as combinações que o app espera (união discriminada em app/src/api.ts)."""
         exigidos = _CAMPOS_PROXIMO[self.tipo]
         preenchidos = {c for c in ("habilidade_id", "voltar_para", "questao_id") if getattr(self, c) is not None}
         if preenchidos != exigidos:
