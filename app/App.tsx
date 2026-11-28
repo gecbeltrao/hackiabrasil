@@ -79,6 +79,7 @@ export default function App({ onConcluir, assunto }: { onConcluir?: () => void; 
 
   /** Busca a questão do assunto e abre o ponto de partida (turma) ou a questão (livre). */
   const comecar = async (id: string, habilidade: string, naTurma: boolean) => {
+    setEtapa('carregando'); // o Devin escreve a questão com o gosto do aluno (até ~25 s)
     const q = await api.questao({ aluno_id: id, habilidade_id: habilidade });
     setOriginal(q);
     setResultado(undefined);
@@ -173,7 +174,8 @@ export default function App({ onConcluir, assunto }: { onConcluir?: () => void; 
       </Tela>
     );
 
-  if (etapa === 'carregando') return <Carregando texto="Preparando sua questão…" />;
+  if (etapa === 'carregando')
+    return <Carregando texto={`A IA está escrevendo sua questão com ${tema.nome.toLowerCase()}…`} />;
 
   const tela = (() => {
     switch (etapa) {
