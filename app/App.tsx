@@ -227,6 +227,7 @@ export default function App({ onConcluir, assunto }: { onConcluir?: () => void; 
         return (
           <TelaExplicacao
             res={diag!}
+            expressao={original?.expressao}
             tema={tema}
             onVoltar={() => setEtapa('diagnostico')}
             onPraticar={praticar}
