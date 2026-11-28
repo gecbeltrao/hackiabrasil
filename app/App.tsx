@@ -81,13 +81,14 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
       setEtapa(a.turma_id ? 'partida' : 'questao');
     });
 
-  const responderOriginal = (alternativa: string, rascunho: string) =>
+  const responderOriginal = (alternativa: string, rascunho: string, analiseId?: string) =>
     tentar(async () => {
       const res = await api.responder({
         aluno_id: alunoId,
         questao_id: original!.questao_id,
         alternativa_id: alternativa,
         resolucao: rascunho || undefined,
+        analise_id: analiseId,
       });
       setResultado({ alternativa, res });
       if (res.correta) {
@@ -181,6 +182,7 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
             tema={tema}
             onFechar={() => setEtapa('turma')}
             onResponder={responderOriginal}
+            alunoId={alunoId}
             carregando={carregando}
           />
         );

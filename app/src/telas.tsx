@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Questao, ResponderRes } from './api';
 import { Parabola, RetaInversao } from './desenhos';
+import { FotoResolucao } from './foto';
 import { Tema, TEMAS } from './temas';
 import { cor, fonte } from './theme';
 import {
@@ -182,19 +183,22 @@ export function TelaQuestao({
   resultado,
   onAvancar,
   carregando,
+  alunoId,
 }: {
   questao: Questao;
   reforco?: boolean;
   apelido: string;
   tema: Tema;
   onFechar: () => void;
-  onResponder: (alternativa: string, rascunho: string) => void;
+  onResponder: (alternativa: string, rascunho: string, analiseId?: string) => void;
   resultado?: { alternativa: string; res: ResponderRes };
   onAvancar?: () => void;
   carregando: boolean;
+  alunoId?: string; // habilita a foto da resolução
 }) {
   const [sel, setSel] = useState<string | null>(null);
   const [rascunho, setRascunho] = useState('');
+  const [analiseId, setAnaliseId] = useState<string | undefined>();
   const certa = resultado?.res.correta && resultado.alternativa === sel;
   const errada = resultado && !resultado.res.correta && resultado.alternativa === sel;
 
@@ -214,7 +218,7 @@ export function TelaQuestao({
         Confirmar e avançar
       </BotaoPrimario>
     ) : (
-      <BotaoPrimario carregando={carregando} desabilitado={!sel || !!errada} onPress={() => onResponder(sel!, rascunho)}>
+      <BotaoPrimario carregando={carregando} desabilitado={!sel || !!errada} onPress={() => onResponder(sel!, rascunho, analiseId)}>
         {reforco ? 'Confirmar' : 'Verificar resposta'}
       </BotaoPrimario>
     );
@@ -283,6 +287,8 @@ export function TelaQuestao({
           />
         ))}
       </View>
+
+      {!reforco && alunoId ? <FotoResolucao alunoId={alunoId} questaoId={questao.questao_id} onAnalise={setAnaliseId} /> : null}
 
       {reforco ? null : (
         <Cartao tom="suave" style={{ gap: 8 }}>
