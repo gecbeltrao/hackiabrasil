@@ -515,3 +515,76 @@ const s = StyleSheet.create({
     outlineStyle: 'none', // só tem efeito na web
   } as object,
 });
+
+// Post-it: bilhete colado na folha, fora do padrão de cartão rabiscado.
+// Papel colorido, levemente torto, com fita adesiva e sombra.
+const POSTIT = {
+  amarelo: { fundo: '#ffe783', dobra: '#f2cf4f' },
+  rosa: { fundo: '#ffc9dc', dobra: '#f3a5c1' },
+  azul: { fundo: '#c8e4ff', dobra: '#9fcaf3' },
+};
+
+export function PostIt({
+  cor: tom = 'amarelo',
+  inclinacao = 0,
+  icone,
+  titulo,
+  children,
+}: {
+  cor?: keyof typeof POSTIT;
+  inclinacao?: number; // graus
+  icone?: Icone;
+  titulo: string;
+  children: ReactNode;
+}) {
+  const c = POSTIT[tom];
+  return (
+    <View style={{ flex: 1, paddingTop: 10, transform: [{ rotate: `${inclinacao}deg` }] }}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: c.fundo,
+          padding: 16,
+          paddingTop: 22,
+          gap: 6,
+          borderBottomRightRadius: 18,
+          boxShadow: '2px 6px 10px rgba(27, 31, 59, 0.18)',
+        }}
+      >
+        {icone ? (
+          <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <MaterialIcons name={icone} size={26} color={cor.tinta} />
+          </View>
+        ) : null}
+        <Text style={{ fontFamily: fonte.titulo, fontSize: 19, lineHeight: 23, color: cor.tinta }}>{titulo}</Text>
+        <Text style={{ fontFamily: fonte.mao, fontSize: 16, lineHeight: 21, color: cor.tinta }}>{children}</Text>
+        {/* canto dobrado */}
+        <View
+          style={{
+            position: 'absolute',
+            right: 0,
+            bottom: 0,
+            width: 18,
+            height: 18,
+            backgroundColor: c.dobra,
+            borderTopLeftRadius: 18,
+          }}
+        />
+      </View>
+      {/* fita adesiva */}
+      <View
+        style={{
+          position: 'absolute',
+          top: 0,
+          alignSelf: 'center',
+          width: 64,
+          height: 20,
+          backgroundColor: 'rgba(255, 255, 255, 0.6)',
+          borderWidth: 1,
+          borderColor: 'rgba(27, 31, 59, 0.08)',
+          transform: [{ rotate: `${-inclinacao * 2}deg` }],
+        }}
+      />
+    </View>
+  );
+}
