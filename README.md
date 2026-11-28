@@ -74,3 +74,15 @@ Teste: http://localhost:8000/health · documentação: http://localhost:8000/doc
 - `src/telas-aluno.tsx`, `src/telas-professor.tsx`: demais telas
 - `src/data/demo.ts`: dados fictícios das telas fora do fluxo (contagens derivadas)
 - `src/app/`: rotas (cada arquivo é uma tela)
+
+## Onde fica cada coisa no backend
+
+```
+backend/main.py         app FastAPI
+backend/app/routers/    rotas do CONTRATO.md (/entrar, /questao, /responder, /turma/{id}/painel)
+backend/app/mocks.py    respostas falsas do caso da Ana, até a lógica real ficar pronta
+backend/app/services/   matematica (SymPy), ia (funções da IA), devin (cliente API v3)
+backend/app/schemas.py  modelos Pydantic (espelham os tipos de app/src/api.ts)
+```
+
+Testes: `.venv/bin/pip install -r requirements-dev.txt` e `.venv/bin/pytest` (no Windows, `.venv\Scripts\...`).
