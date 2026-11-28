@@ -1,13 +1,11 @@
 """Respostas falsas no formato do CONTRATO.md (caso da Ana), para o front integrar
 antes da lógica real. Cada rota troca o mock pela implementação na sua issue
-(#11 /entrar, #12 /questao, #13 /responder, #14 /painel)."""
+(#12 /questao, #13 /responder, #14 /painel)."""
 
 from app.schemas import (
     Alerta,
     AlunoResumo,
     Alternativa,
-    EntrarIn,
-    EntrarOut,
     Explicacao,
     HabilidadeStatus,
     Painel,
@@ -119,12 +117,6 @@ _GABARITO = {QUESTAO_ORIGINAL: "A", QUESTAO_BASE: "A", "qb2": "A", "qb3": "A"}
 
 # Questão de base -> lacuna cuja explicação é repetida se o aluno errar a base.
 _BASES = {QUESTAO_BASE: "sinal_menos_b", "qb2": "divide_so_raiz", "qb3": "delta_sinal"}
-
-
-def entrar(dados: EntrarIn) -> EntrarOut:
-    if not dados.codigo_turma:
-        return EntrarOut(aluno_id="a1", turma_id=None, assunto=None)
-    return EntrarOut(aluno_id="a1", turma_id="t1", assunto=ASSUNTO)
 
 
 def questao(habilidade_id: str) -> QuestaoOut | None:

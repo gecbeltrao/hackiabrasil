@@ -83,6 +83,13 @@ backend/app/routers/    rotas do CONTRATO.md (/entrar, /questao, /responder, /tu
 backend/app/mocks.py    respostas falsas do caso da Ana, até a lógica real ficar pronta
 backend/app/services/   matematica (SymPy), ia (funções da IA), devin (cliente API v3)
 backend/app/schemas.py  modelos Pydantic (espelham os tipos de app/src/api.ts)
+backend/app/db.py       conexão com o Postgres e as consultas (Repo)
+db/init/                schema e seed do banco (rodam na 1ª subida do Docker)
+docker-compose.yml      Postgres da demo
 ```
 
-Testes: `.venv/bin/pip install -r requirements-dev.txt` e `.venv/bin/pytest` (no Windows, `.venv\Scripts\...`).
+Banco: Postgres no Docker. Suba antes do backend com `docker compose up -d db` (na raiz do repo).
+Na primeira vez ele cria as tabelas e a turma da demo (código `MAT10A`). Para recriar do zero:
+`docker compose down -v` e `docker compose up -d db`. A URL fica em `DATABASE_URL` no `backend/.env`.
+
+Testes: `.venv/bin/pip install -r requirements-dev.txt` e `.venv/bin/pytest` (no Windows, `.venv\Scripts\...`). Os testes usam um banco falso; para testar também no Postgres, defina `TEST_DATABASE_URL` com a mesma URL do `.env`.

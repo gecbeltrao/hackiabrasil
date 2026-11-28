@@ -14,7 +14,7 @@ Guia rápido para subir **API (FastAPI)** e **Web (Expo exportado em Nginx)** co
    ```
 2. Preencha `backend/.env` se tiver as credenciais:
    - `DEVIN_API_KEY` — geração de texto com Devin (opcional; se vazia ou sem internet, a API continua subindo e respondendo `/health`)
-   - `SUPABASE_URL` e `SUPABASE_KEY` — banco na nuvem (opcional; sem elas a API usa fallback em memória quando implementado)
+   - `DATABASE_URL` — já definido pelo Compose para o serviço `db` (`postgresql://hackia:hackia@db:5432/hackiabrasil`); o valor do `.env` (com `localhost`) só vale rodando a API fora do Docker
    - `APP_MODULE` — módulo do FastAPI (padrão `main:app`, compatível com `uvicorn main:app` rodando a partir de `backend/` importando `app.routers`; pode ser sobrescrito para `app.main:app` se necessário)
 
 > Mesmo sem criar `backend/.env`, o Compose sobe normalmente (`required: false`) usando os padrões.
@@ -53,13 +53,9 @@ Depois disso, no dia do evento, basta subir sem rebuild:
 docker compose up -d
 ```
 
-## Banco local opcional (perfil `offline`)
+## Banco (Postgres no Docker)
 
-Por padrão, o projeto usa o Supabase na nuvem e **não** sobe container de banco. Se precisar de um Postgres 16 local no futuro:
-
-```bash
-docker compose --profile offline up
-```
+O serviço `db` (Postgres 16) sobe junto e, na primeira vez, roda `db/init/*.sql` (schema + turma da demo `MAT10A`). Só o banco: `docker compose up -d db`. Recriar do zero: `docker compose down -v && docker compose up -d db`.
 
 ## Troubleshooting
 
