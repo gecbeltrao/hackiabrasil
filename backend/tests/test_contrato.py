@@ -19,7 +19,7 @@ def test_rotas_do_contrato_existem():
 # --- 1. /entrar ---
 
 def test_entrar_na_turma():
-    r = client.post("/entrar", json={"codigo_turma": "1A-2026", "apelido": "Ana", "gostos": ["futebol"]})
+    r = client.post("/entrar", json={"codigo_turma": "MAT10A", "apelido": "Ana", "gostos": ["futebol"]})
     assert r.status_code == 200
     corpo = r.json()
     assert set(corpo) == {"aluno_id", "turma_id", "assunto"}
