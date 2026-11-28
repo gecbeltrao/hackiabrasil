@@ -21,7 +21,7 @@ from app.services.memoria import MemoriaAluno, atualizar_refinamentos, recall
 from app.services.devin import gerar_estruturado
 
 logger = logging.getLogger(__name__)
-# Conteúdo da demo revisado (mesmos números de mocks.py), sem respostas.
+# Conteúdo da demo revisado (mesmos números do seed e do CONTRATO.md), sem respostas.
 _MODELOS = {
     "funcao_2grau": ("Resolva x² − 5x + 6 = 0.", "x**2 - 5*x + 6"),
     "regra_sinais": ("Quanto vale −(−3)?", "-(-3)"),

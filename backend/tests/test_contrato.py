@@ -1,4 +1,4 @@
-"""As rotas respondem no formato do CONTRATO.md (hoje com mocks do caso da Ana)."""
+"""As rotas respondem no formato do CONTRATO.md (banco falso de tests/conftest.py)."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -221,34 +221,18 @@ def test_proximo_rejeita_combinacao_fora_do_contrato(campos):
 
 # --- 4. /painel ---
 
-def test_painel_formato():
-    r = client.get("/turma/t1/painel")
+def test_painel_formato(turma_mat10a):
+    r = client.get(f"/turma/{turma_mat10a}/painel")
     assert r.status_code == 200
     corpo = r.json()
     assert set(corpo) == {"turma", "habilidades", "alertas", "alunos"}
-    assert set(corpo["turma"]) == {"id", "nome", "total_alunos"}
-    assert corpo["turma"]["id"] == "t1"
+    assert {"id", "nome", "total_alunos"} <= set(corpo["turma"])
+    assert corpo["turma"]["id"] == turma_mat10a
     for h in corpo["habilidades"]:
         assert set(h) == {"id", "titulo", "dominam", "aprendendo", "travados"}
         assert h["dominam"] + h["aprendendo"] + h["travados"] == corpo["turma"]["total_alunos"]
-    assert corpo["alertas"], "mock deve ter o alerta da turma"
     alerta = corpo["alertas"][0]
-    assert set(alerta) == {"lacuna", "afetados", "texto", "ajudantes"}
+    assert {"lacuna", "afetados", "texto", "ajudantes"} <= set(alerta)
     assert alerta["afetados"] / corpo["turma"]["total_alunos"] >= 0.3
     for a in corpo["alunos"]:
-        assert set(a) == {"id", "apelido", "taxa_acerto", "status"}
-
-
-# --- Rotas menores ainda não implementadas ---
-
-@pytest.mark.parametrize(
-    ("metodo", "caminho", "corpo"),
-    [
-        ("get", "/prerequisitos?assunto=funcao_2grau", None),
-        ("post", "/modelos", {"habilidade_id": "funcao_2grau", "a": 1, "b": -5, "c": 6, "contexto_base": "x"}),
-        ("get", "/aluno/a1", None),
-    ],
-)
-def test_rotas_menores_501(metodo, caminho, corpo):
-    r = getattr(client, metodo)(caminho, json=corpo) if corpo else getattr(client, metodo)(caminho)
-    assert r.status_code == 501
+        assert {"id", "apelido", "taxa_acerto", "status"} <= set(a)

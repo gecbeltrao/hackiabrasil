@@ -119,7 +119,7 @@ def iniciar_sessao(memoria: MemoriaAluno) -> MemoriaAluno:
 def remember(memoria: MemoriaAluno, questao_id: str, habilidade_id: HabilidadeId, correta: bool, *, lacuna: Lacuna | None = None, habilidade_base: HabilidadeId | None = None, contexto: str | None = None, lacuna_revisada: Lacuna | None = None) -> MemoriaAluno:
     """Recebe somente resultado do diagnóstico determinístico, nunca resolução.
 
-    delta_sinal usa regra_sinais por padrão (como mocks.py); habilidade_base pode
+    delta_sinal usa regra_sinais por padrão; habilidade_base pode
     especificar potencias. lacuna_revisada restringe qual lacuna a base testa.
     Um acerto resolve a lacuna, mas domínio requer >=80% e >=2 tentativas.
     """

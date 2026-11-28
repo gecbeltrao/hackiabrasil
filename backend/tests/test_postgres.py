@@ -63,3 +63,40 @@ def test_codigo_inexistente_no_banco(banco_real):
 def test_banco_recusa_codigo_fora_do_formato():
     with psycopg.connect(URL) as conn, pytest.raises(psycopg.errors.CheckViolation):
         conn.execute("insert into turmas (nome, codigo) values ('x', 'mat 11b')")
+
+
+# --- contas e painel do seed (05_seed_demo.sql) ---
+
+def _login(login):
+    r = client.post("/login", json={"login": login})
+    assert r.status_code == 200
+    return r.json()
+
+
+def test_contas_da_demo_no_banco(banco_real):
+    assert _login("mariana@adaptia.demo")["perfil"] == "professor"
+    ana = _login("ana@adaptia.demo")
+    assert (ana["perfil"], ana["nome"], ana["assunto"]) == ("aluno", "Ana", "funcao_2grau")
+
+
+def test_professora_tem_6_turmas_e_240_alunos(banco_real):
+    prof = client.get(f"/professor/{_login('mariana@adaptia.demo')['id']}").json()
+    assert len(prof["turmas"]) >= 6
+    assert prof["total_alunos"] >= 240
+
+
+def test_painel_da_mat10a_no_banco(banco_real):
+    turma = _login("ana@adaptia.demo")["turma_id"]
+    corpo = client.get(f"/turma/{turma}/painel").json()
+    assert corpo["turma"]["codigo"] == "MAT10A"
+    alerta = next(a for a in corpo["alertas"] if a["lacuna"] == "sinal_menos_b")
+    assert alerta["ajudantes"] == ["Gabriel", "Beatriz", "Camila", "Heitor", "Valentina"]
+    assert alerta["afetados"] / corpo["turma"]["total_alunos"] >= 0.3
+
+
+def test_prerequisitos_e_previa_no_banco(banco_real):
+    assert [h["id"] for h in client.get("/prerequisitos?assunto=funcao_2grau").json()] == [
+        "potencias", "regra_sinais", "fracoes", "bhaskara",
+    ]
+    r = client.post("/modelos/previa", json={"habilidade_id": "funcao_2grau", "a": 1, "b": -5, "c": 6})
+    assert r.status_code == 200

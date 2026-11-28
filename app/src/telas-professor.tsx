@@ -1,26 +1,12 @@
 // Telas da professora (painel da turma). Mesma identidade "caderno" de ui.tsx.
-// Números e o texto do alerta vêm de data/demo.ts (derivados da lista de alunos).
-import { router } from 'expo-router';
-import { useState } from 'react';
+// Tudo vem do backend: GET /professor/{id}, GET /turma/{id}/painel, GET /aluno/{id},
+// POST /turmas, POST /modelos/previa e POST /modelos. Contagens e alerta são do código; a IA só escreve o texto.
+import { Redirect, router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
-import {
-  alertaDemo,
-  alunos,
-  assunto,
-  contar,
-  escola,
-  pct,
-  prerequisitos,
-  previaModelo,
-  professora,
-  situacao,
-  taxaAcerto,
-  totalAlunosProfessora,
-  turmaDemo,
-  turmas,
-  type Status,
-} from './data/demo';
+import { api, type Alerta, type Painel, type PreviaModelo, type Professor, type Status } from './api';
+import { salvarSessao, useSessao } from './sessao';
 import { cor, fonte } from './theme';
 import {
   Bolha,
@@ -41,42 +27,108 @@ import {
   Titulo,
   Topo,
 } from './ui';
-import { Abas, ABAS_PROFESSORA, EtiquetaStatus, Itens, Linha, Numero, TituloCartao } from './ui-extra';
+import { Abas, ABAS_PROFESSORA, EsperaApi, EtiquetaStatus, Itens, Linha, Numero, TituloCartao } from './ui-extra';
+import { useApi } from './usar-api';
 
 const voltar = () => (router.canGoBack() ? router.back() : router.replace('/professor'));
-const NOME_LACUNA = 'Regra de sinais';
+const pct = (parte: number, total: number) => (total ? Math.round((parte / total) * 100) : 0);
+const LOGIN = '/login?perfil=professor' as const;
+
+const NOMES_LACUNA: Record<string, string> = {
+  sinal_menos_b: 'sinal de −b',
+  delta_sinal: 'sinal no Δ',
+  divide_so_raiz: 'divide só a raiz',
+};
+
+/** Professora logada + painel da turma aberta (ou da primeira com alerta). */
+function useTurma() {
+  const s = useSessao();
+  const r = useApi<{ prof: Professor; painel: Painel } | null>(
+    s.professorId
+      ? async () => {
+          const prof = await api.professor(s.professorId!);
+          const turmaId =
+            (s.turmaAtual && prof.turmas.some((t) => t.id === s.turmaAtual) && s.turmaAtual) ||
+            (prof.turmas.find((t) => t.alertas.length) ?? prof.turmas[0])?.id;
+          if (!turmaId) return null;
+          if (turmaId !== s.turmaAtual) salvarSessao({ turmaAtual: turmaId });
+          return { prof, painel: await api.painel(turmaId) };
+        }
+      : null,
+    [s.professorId, s.turmaAtual],
+  );
+  return { ...r, logada: !!s.professorId };
+}
+
+function tituloHab(p: Painel, id?: string) {
+  return p.habilidades.find((h) => h.id === id)?.titulo ?? id ?? '';
+}
+
+function principal(p: Painel): Alerta | undefined {
+  return p.alertas[0];
+}
+
+function SemTurma() {
+  return (
+    <Tela rodape={<BotaoPrimario seta onPress={() => router.push('/professor/nova-turma')}>Criar turma</BotaoPrimario>}>
+      <Titulo>Nenhuma turma ainda</Titulo>
+      <Subtitulo>Crie uma turma e compartilhe o código com os alunos.</Subtitulo>
+    </Tela>
+  );
+}
 
 // ---------- 24 · Minhas turmas ----------
 
 export function TelaTurmas() {
+  const s = useSessao();
+  const { dados: prof, erro, carregando, recarregar } = useApi(
+    s.professorId ? () => api.professor(s.professorId!) : null,
+    [s.professorId],
+  );
+  if (!s.professorId) return <Redirect href={LOGIN} />;
+  const espera = <EsperaApi carregando={carregando} erro={erro} onTentar={recarregar} />;
+  if (!prof) return espera;
+
+  const comAlerta = prof.turmas.find((t) => t.alertas.length);
+  const abrir = (id: string, rota: '/professor/turma' | '/professor/alerta' = '/professor/turma') => {
+    salvarSessao({ turmaAtual: id });
+    router.push(rota);
+  };
   return (
     <Tela rodape={<Abas abas={ABAS_PROFESSORA} ativa="Turmas" />}>
-      <Sobretitulo>{professora.nome}</Sobretitulo>
+      <Sobretitulo>{prof.nome}</Sobretitulo>
       <Titulo>Minhas turmas</Titulo>
       <Subtitulo>
-        {turmas.length} turmas · {totalAlunosProfessora} alunos
+        {prof.turmas.length} turmas · {prof.total_alunos} alunos
       </Subtitulo>
-      <Cartao tom="destaque">
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Bolha icone="notifications-active" tamanho={48} />
-          <Etiqueta tom="erro">Alerta da IA</Etiqueta>
-        </View>
-        <TituloCartao>{alertaDemo.texto}</TituloCartao>
-        <Corpo style={{ color: cor.texto2, fontSize: 15 }}>
-          {turmaDemo.nome} · {alertaDemo.acao}
-        </Corpo>
-        <BotaoPrimario seta onPress={() => router.push('/professor/alerta')}>
-          Ver alerta
-        </BotaoPrimario>
-      </Cartao>
-      {turmas.map((t, i) => (
+      {comAlerta ? (
+        <Cartao tom="destaque">
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Bolha icone="notifications-active" tamanho={48} />
+            <Etiqueta tom="erro">Alerta da IA</Etiqueta>
+          </View>
+          <TituloCartao>{comAlerta.alertas[0].texto}</TituloCartao>
+          <Corpo style={{ color: cor.texto2, fontSize: 15 }}>
+            {comAlerta.nome}
+            {comAlerta.alertas[0].acao ? ` · ${comAlerta.alertas[0].acao}` : ''}
+          </Corpo>
+          <BotaoPrimario seta onPress={() => abrir(comAlerta.id, '/professor/alerta')}>
+            Ver alerta
+          </BotaoPrimario>
+        </Cartao>
+      ) : null}
+      {prof.turmas.map((t, i) => (
         <Linha
           key={t.id}
           icone="school"
           titulo={`${t.nome} · ${t.codigo}`}
-          detalhe={`${t.alunos} alunos · ${t.assunto}`}
-          onPress={t.id === turmaDemo.id ? () => router.push('/professor/turma') : undefined}
-          direita={t.id === turmaDemo.id ? undefined : <Text style={{ fontFamily: fonte.mao, fontSize: 15, color: cor.texto2 }}>sem alertas</Text>}
+          detalhe={`${t.total_alunos} alunos · ${t.assunto_titulo}`}
+          onPress={() => abrir(t.id)}
+          direita={
+            t.alertas.length ? undefined : (
+              <Text style={{ fontFamily: fonte.mao, fontSize: 15, color: cor.texto2 }}>sem alertas</Text>
+            )
+          }
           semente={100 + i}
         />
       ))}
@@ -90,19 +142,36 @@ export function TelaTurmas() {
 // ---------- 25 · Criar turma ----------
 
 export function TelaNovaTurma() {
+  const s = useSessao();
   const [nome, setNome] = useState('1º Ano C · Manhã');
   const [ano, setAno] = useState(1);
-  const [pronta, setPronta] = useState(false);
-  const codigo = `MAT${ano}0${String.fromCharCode(65 + (nome.length % 6))}`;
+  const [criada, setCriada] = useState<{ codigo: string } | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  if (!s.professorId) return <Redirect href={LOGIN} />;
+
+  const criar = async () => {
+    setEnviando(true);
+    setErro(null);
+    try {
+      const t = await api.criarTurma({ professor_id: s.professorId!, nome: nome.trim(), ano });
+      salvarSessao({ turmaAtual: t.id });
+      setCriada(t);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : String(e));
+    } finally {
+      setEnviando(false);
+    }
+  };
   return (
     <Tela
       rodape={
-        pronta ? (
+        criada ? (
           <BotaoPrimario seta onPress={() => router.replace('/professor')}>
             Voltar para as turmas
           </BotaoPrimario>
         ) : (
-          <BotaoPrimario seta desabilitado={!nome.trim()} onPress={() => setPronta(true)}>
+          <BotaoPrimario seta carregando={enviando} desabilitado={!nome.trim()} onPress={criar}>
             Criar turma
           </BotaoPrimario>
         )
@@ -111,23 +180,24 @@ export function TelaNovaTurma() {
       <Topo esquerda="arrow-back" onEsquerda={voltar} centro="Nova turma" />
       <Titulo>Criar turma</Titulo>
       <Subtitulo>Os alunos entram só com o código. Sem senha e sem login.</Subtitulo>
-      <Campo rotulo="Nome da turma" icone="badge" value={nome} onChangeText={setNome} />
+      <Campo rotulo="Nome da turma" icone="badge" value={nome} onChangeText={setNome} editable={!criada} />
       <Rotulo>Ano</Rotulo>
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        {[1, 2, 3].map(n => (
-          <Chip key={n} icone="school" texto={`${n}º ano`} ativo={ano === n} onPress={() => setAno(n)} />
+        {[1, 2, 3].map((n) => (
+          <Chip key={n} icone="school" texto={`${n}º ano`} ativo={ano === n} onPress={() => !criada && setAno(n)} />
         ))}
       </View>
       <Rotulo>Assunto inicial</Rotulo>
       <Caixinha>
         <Bolha icone="functions" tamanho={36} />
-        <Corpo style={{ flex: 1 }}>
-          {assunto.nome} · {prerequisitos.length} pré-requisitos mapeados
-        </Corpo>
+        <Corpo style={{ flex: 1 }}>Função do 2º grau · 4 pré-requisitos mapeados</Corpo>
       </Caixinha>
-      <Cartao tom={pronta ? 'destaque' : 'suave'} style={{ alignItems: 'center' }}>
-        <Rotulo>{pronta ? 'Turma criada! Compartilhe o código' : 'Código que os alunos vão digitar'}</Rotulo>
-        <Text style={{ fontFamily: fonte.titulo, fontSize: 44, letterSpacing: 8, color: cor.primaria }}>{codigo}</Text>
+      {erro ? <Corpo style={{ color: cor.erro }}>{erro}</Corpo> : null}
+      <Cartao tom={criada ? 'destaque' : 'suave'} style={{ alignItems: 'center' }}>
+        <Rotulo>{criada ? 'Turma criada! Compartilhe o código' : 'O código é gerado ao criar a turma'}</Rotulo>
+        <Text style={{ fontFamily: fonte.titulo, fontSize: 44, letterSpacing: 8, color: cor.primaria }}>
+          {criada ? criada.codigo : `MAT${ano}··`}
+        </Text>
       </Cartao>
     </Tela>
   );
@@ -136,13 +206,19 @@ export function TelaNovaTurma() {
 // ---------- 26 · Painel da turma ----------
 
 export function TelaPainelTurma() {
-  const c = contar('regra_sinais');
+  const { dados, erro, carregando, recarregar, logada } = useTurma();
+  if (!logada) return <Redirect href={LOGIN} />;
+  if (!dados) return carregando || erro ? <EsperaApi carregando={carregando} erro={erro} onTentar={recarregar} /> : <SemTurma />;
+  const { prof, painel: p } = dados;
+  const total = p.turma.total_alunos;
+  const alerta = principal(p);
+  const base = p.habilidades.find((h) => h.id === (alerta?.habilidade_base ?? 'regra_sinais')) ?? p.habilidades[0];
   return (
     <Tela
       rodape={
         <>
           <BotaoPrimario seta onPress={() => router.push('/professor/alunos')}>
-            Lista de alunos ({alunos.length})
+            Lista de alunos ({total})
           </BotaoPrimario>
           <BotaoTexto azul onPress={() => router.push('/professor/atividade')}>
             + Anexar modelo de questão
@@ -150,46 +226,52 @@ export function TelaPainelTurma() {
         </>
       }
     >
-      <Topo esquerda="arrow-back" onEsquerda={voltar} centro={turmaDemo.codigo} />
+      <Topo esquerda="arrow-back" onEsquerda={voltar} centro={p.turma.codigo} />
       <Sobretitulo>Painel da turma</Sobretitulo>
-      <Titulo>{turmaDemo.nome}</Titulo>
+      <Titulo>{p.turma.nome}</Titulo>
       <Subtitulo>
-        {professora.materia} · {alunos.length} alunos · {escola.nome}
+        {prof.materia} · {total} alunos{prof.escola ? ` · ${prof.escola}` : ''}
       </Subtitulo>
-      <Cartao tom="destaque">
-        <Etiqueta tom="erro">Atenção imediata</Etiqueta>
-        <TituloCartao>
-          {alertaDemo.pct}% da turma trava no sinal de −b
-        </TituloCartao>
-        <BotaoPrimario seta onPress={() => router.push('/professor/alerta')}>
-          Abrir alerta e plano
-        </BotaoPrimario>
-      </Cartao>
-      <View style={{ flexDirection: 'row', gap: 14 }}>
-        <Cartao tom="suave" style={{ flex: 1 }}>
-          <Numero valor={c.dominado} rotulo={`dominam a regra de sinais (${pct(c.dominado, alunos.length)}%)`} />
+      {alerta ? (
+        <Cartao tom="destaque">
+          <Etiqueta tom="erro">Atenção imediata</Etiqueta>
+          <TituloCartao>
+            {pct(alerta.afetados, total)}% da turma trava no {NOMES_LACUNA[alerta.lacuna]}
+          </TituloCartao>
+          <BotaoPrimario seta onPress={() => router.push('/professor/alerta')}>
+            Abrir alerta e plano
+          </BotaoPrimario>
         </Cartao>
-        <Cartao tom="cinza" style={{ flex: 1 }}>
-          <Numero valor={c.travado} rotulo={`precisam revisar a base (${pct(c.travado, alunos.length)}%)`} />
+      ) : (
+        <Cartao tom="cinza">
+          <Etiqueta tom="cinza">Sem alertas</Etiqueta>
+          <Corpo style={{ color: cor.texto2, fontSize: 15 }}>Nenhuma lacuna atinge 30% da turma agora.</Corpo>
         </Cartao>
-      </View>
+      )}
+      {base ? (
+        <View style={{ flexDirection: 'row', gap: 14 }}>
+          <Cartao tom="suave" style={{ flex: 1 }}>
+            <Numero valor={base.dominam} rotulo={`dominam ${base.titulo.toLowerCase()} (${pct(base.dominam, total)}%)`} />
+          </Cartao>
+          <Cartao tom="cinza" style={{ flex: 1 }}>
+            <Numero valor={base.travados} rotulo={`precisam revisar a base (${pct(base.travados, total)}%)`} />
+          </Cartao>
+        </View>
+      ) : null}
       <Cartao tom="suave">
         <Rotulo>Assunto da semana</Rotulo>
-        <TituloCartao>{assunto.nome}</TituloCartao>
-        {prerequisitos.map(p => {
-          const n = contar(p.id).dominado;
-          return (
-            <View key={p.id} style={{ gap: 4 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontFamily: fonte.textoMedio, fontSize: 15, color: cor.texto }}>{p.nome}</Text>
-                <Text style={{ fontFamily: fonte.mao, fontSize: 16, color: cor.texto2 }}>
-                  {n}/{alunos.length}
-                </Text>
-              </View>
-              <Progresso valor={n} passos={alunos.length} />
+        <TituloCartao>{p.turma.assunto_titulo}</TituloCartao>
+        {p.habilidades.map((h) => (
+          <View key={h.id} style={{ gap: 4 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={{ fontFamily: fonte.textoMedio, fontSize: 15, color: cor.texto }}>{h.titulo}</Text>
+              <Text style={{ fontFamily: fonte.mao, fontSize: 16, color: cor.texto2 }}>
+                {h.dominam}/{total}
+              </Text>
             </View>
-          );
-        })}
+            <Progresso valor={h.dominam} passos={Math.max(total, 1)} />
+          </View>
+        ))}
         <BotaoTexto azul onPress={() => router.push('/professor/diagnostico')}>
           Ver diagnóstico completo
         </BotaoTexto>
@@ -201,41 +283,63 @@ export function TelaPainelTurma() {
 // ---------- 27 · Alerta da IA ----------
 
 export function TelaAlerta() {
+  const { dados, erro, carregando, recarregar, logada } = useTurma();
   const [enviado, setEnviado] = useState(false);
+  if (!logada) return <Redirect href={LOGIN} />;
+  if (!dados) return carregando || erro ? <EsperaApi carregando={carregando} erro={erro} onTentar={recarregar} /> : <SemTurma />;
+  const p = dados.painel;
+  const alerta = principal(p);
+  if (!alerta)
+    return (
+      <Tela>
+        <Topo esquerda="arrow-back" onEsquerda={voltar} centro="Alerta da IA" />
+        <Titulo>Sem alertas</Titulo>
+        <Subtitulo>Nenhuma lacuna atinge 30% da {p.turma.nome} agora.</Subtitulo>
+      </Tela>
+    );
+  const ajudantes = p.alunos.filter((a) => alerta.ajudantes.includes(a.apelido)).slice(0, alerta.ajudantes.length);
   return (
     <Tela
       rodape={
         <BotaoPrimario seta={!enviado} desabilitado={enviado} onPress={() => setEnviado(true)}>
-          {enviado ? `Enviado a ${alertaDemo.afetados} alunos` : `Enviar reforço (${alertaDemo.afetados})`}
+          {enviado ? `Enviado a ${alerta.afetados} alunos` : `Enviar reforço (${alerta.afetados})`}
         </BotaoPrimario>
       }
     >
       <Topo esquerda="arrow-back" onEsquerda={voltar} centro="Alerta da IA" />
-      <Sobretitulo>Diagnóstico da turma · {turmaDemo.nome}</Sobretitulo>
+      <Sobretitulo>Diagnóstico da turma · {p.turma.nome}</Sobretitulo>
       <Titulo>Raiz do problema</Titulo>
       <Cartao tom="destaque">
         <Bolha icone="lightbulb-outline" />
-        <TituloCartao>{alertaDemo.texto}</TituloCartao>
-        <Rotulo>Raciocínio que a IA encontrou</Rotulo>
-        <Caixinha>
-          <Mono>t = (−5 ± 1) / 2</Mono>
-          <Etiqueta tom="erro">atenção ao sinal</Etiqueta>
-        </Caixinha>
-        <Corpo style={{ color: cor.texto2, fontSize: 15 }}>{alertaDemo.evidencia}</Corpo>
+        <TituloCartao>{alerta.texto}</TituloCartao>
+        {alerta.raciocinio ? (
+          <>
+            <Rotulo>Raciocínio que a IA encontrou</Rotulo>
+            <Caixinha>
+              <Mono>{alerta.raciocinio}</Mono>
+              <Etiqueta tom="erro">atenção ao sinal</Etiqueta>
+            </Caixinha>
+          </>
+        ) : null}
+        {alerta.evidencia ? <Corpo style={{ color: cor.texto2, fontSize: 15 }}>{alerta.evidencia}</Corpo> : null}
       </Cartao>
-      <Cartao tom="suave">
-        <Rotulo>Ação sugerida</Rotulo>
-        <TituloCartao>{alertaDemo.acao}</TituloCartao>
-        <Itens itens={alertaDemo.passos} />
-      </Cartao>
-      <Cartao tom="cinza">
-        <Rotulo>Podem ajudar em duplas</Rotulo>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          {alertaDemo.ajudantes.map(a => (
-            <Chip key={a.id} icone="person-outline" texto={a.apelido} ativo={false} onPress={() => router.push(`/professor/aluno/${a.id}`)} />
-          ))}
-        </View>
-      </Cartao>
+      {alerta.acao ? (
+        <Cartao tom="suave">
+          <Rotulo>Ação sugerida</Rotulo>
+          <TituloCartao>{alerta.acao}</TituloCartao>
+          <Itens itens={alerta.passos} />
+        </Cartao>
+      ) : null}
+      {ajudantes.length ? (
+        <Cartao tom="cinza">
+          <Rotulo>Podem ajudar em duplas</Rotulo>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {ajudantes.map((a) => (
+              <Chip key={a.id} icone="person-outline" texto={a.apelido} ativo={false} onPress={() => router.push(`/professor/aluno/${a.id}`)} />
+            ))}
+          </View>
+        </Cartao>
+      ) : null}
     </Tela>
   );
 }
@@ -243,34 +347,41 @@ export function TelaAlerta() {
 // ---------- 28 · Diagnóstico por pré-requisito ----------
 
 export function TelaDiagnosticoTurma() {
+  const { dados, erro, carregando, recarregar, logada } = useTurma();
+  if (!logada) return <Redirect href={LOGIN} />;
+  if (!dados) return carregando || erro ? <EsperaApi carregando={carregando} erro={erro} onTentar={recarregar} /> : <SemTurma />;
+  const p = dados.painel;
+  const total = p.turma.total_alunos;
+  const alerta = principal(p);
   return (
     <Tela rodape={<Abas abas={ABAS_PROFESSORA} ativa="Diagnóstico" />}>
       <Sobretitulo>
-        {turmaDemo.nome} · {assunto.nome}
+        {p.turma.nome} · {p.turma.assunto_titulo}
       </Sobretitulo>
       <Titulo>Diagnóstico da turma</Titulo>
       <Subtitulo>Os erros em funções vêm de bases de anos anteriores. Veja onde a turma está.</Subtitulo>
-      {prerequisitos.map(p => {
-        const c = contar(p.id);
-        const st: Status = c.travado ? 'travado' : c.aprendendo ? 'aprendendo' : 'dominado';
+      {p.habilidades.map((h) => {
+        const st: Status = h.travados ? 'travado' : h.aprendendo ? 'aprendendo' : 'domina';
         return (
-          <Cartao key={p.id} tom={c.travado ? 'destaque' : 'suave'}>
+          <Cartao key={h.id} tom={h.travados ? 'destaque' : 'suave'}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-              <TituloCartao>{p.nome}</TituloCartao>
-              <EtiquetaStatus status={st} texto={c.travado ? 'Lacuna' : c.aprendendo ? 'Em desenvolvimento' : 'Base sólida'} />
+              <TituloCartao>{h.titulo}</TituloCartao>
+              <EtiquetaStatus status={st} texto={h.travados ? 'Lacuna' : h.aprendendo ? 'Em desenvolvimento' : 'Base sólida'} />
             </View>
-            <Progresso valor={c.dominado} passos={alunos.length} />
+            <Progresso valor={h.dominam} passos={Math.max(total, 1)} />
             <Corpo style={{ color: cor.texto2, fontSize: 15 }}>
-              {c.dominado} de {alunos.length} dominam ({pct(c.dominado, alunos.length)}%)
-              {c.travado ? ` · ${c.travado} com lacuna` : ''}
-              {c.aprendendo ? ` · ${c.aprendendo} aprendendo` : ''}
+              {h.dominam} de {total} dominam ({pct(h.dominam, total)}%)
+              {h.travados ? ` · ${h.travados} com lacuna` : ''}
+              {h.aprendendo ? ` · ${h.aprendendo} aprendendo` : ''}
             </Corpo>
           </Cartao>
         );
       })}
-      <BotaoTexto azul onPress={() => router.push('/professor/alerta')}>
-        Ver o alerta de {NOME_LACUNA.toLowerCase()}
-      </BotaoTexto>
+      {alerta ? (
+        <BotaoTexto azul onPress={() => router.push('/professor/alerta')}>
+          Ver o alerta de {tituloHab(p, alerta.habilidade_base).toLowerCase()}
+        </BotaoTexto>
+      ) : null}
     </Tela>
   );
 }
@@ -278,29 +389,36 @@ export function TelaDiagnosticoTurma() {
 // ---------- 29 · Lista de alunos ----------
 
 export function TelaAlunos() {
-  const [filtro, setFiltro] = useState<'travado' | 'dominado' | 'todos'>('travado');
-  const c = contar('regra_sinais');
-  const lista = alunos.filter(a => filtro === 'todos' || a.status.regra_sinais === filtro);
+  const { dados, erro, carregando, recarregar, logada } = useTurma();
+  const [filtro, setFiltro] = useState<'travado' | 'domina' | 'todos'>('travado');
+  if (!logada) return <Redirect href={LOGIN} />;
+  if (!dados) return carregando || erro ? <EsperaApi carregando={carregando} erro={erro} onTentar={recarregar} /> : <SemTurma />;
+  const p = dados.painel;
+  const foco = principal(p)?.habilidade_base ?? [...p.habilidades].sort((a, b) => b.travados - a.travados)[0]?.id ?? '';
+  const statusEm = (a: (typeof p.alunos)[number]) => a.habilidades[foco] ?? 'aprendendo';
+  const qtd = (st: Status) => p.alunos.filter((a) => statusEm(a) === st).length;
+  const lista = p.alunos.filter((a) => filtro === 'todos' || statusEm(a) === filtro);
   return (
     <Tela rodape={<Abas abas={ABAS_PROFESSORA} ativa="Alunos" />}>
-      <Sobretitulo>{turmaDemo.nome}</Sobretitulo>
+      <Sobretitulo>{p.turma.nome}</Sobretitulo>
       <Titulo>Alunos</Titulo>
-      <Subtitulo>Agrupados pela raiz da dificuldade: {NOME_LACUNA.toLowerCase()}.</Subtitulo>
+      <Subtitulo>Agrupados pela raiz da dificuldade: {tituloHab(p, foco).toLowerCase()}.</Subtitulo>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Chip icone="priority-high" texto={`Com lacuna (${c.travado})`} ativo={filtro === 'travado'} onPress={() => setFiltro('travado')} />
-        <Chip icone="check" texto={`Dominam (${c.dominado})`} ativo={filtro === 'dominado'} onPress={() => setFiltro('dominado')} />
-        <Chip icone="groups" texto={`Todos (${alunos.length})`} ativo={filtro === 'todos'} onPress={() => setFiltro('todos')} />
+        <Chip icone="priority-high" texto={`Com lacuna (${qtd('travado')})`} ativo={filtro === 'travado'} onPress={() => setFiltro('travado')} />
+        <Chip icone="check" texto={`Dominam (${qtd('domina')})`} ativo={filtro === 'domina'} onPress={() => setFiltro('domina')} />
+        <Chip icone="groups" texto={`Todos (${p.alunos.length})`} ativo={filtro === 'todos'} onPress={() => setFiltro('todos')} />
       </View>
       {lista.map((a, i) => (
         <Linha
           key={a.id}
           titulo={a.apelido}
-          detalhe={`${a.questoesFeitas} questões · ${taxaAcerto(a)}% de acerto`}
-          direita={<EtiquetaStatus status={a.status.regra_sinais} />}
+          detalhe={`${a.questoes_feitas} questões · ${Math.round(a.taxa_acerto * 100)}% de acerto`}
+          direita={<EtiquetaStatus status={statusEm(a)} />}
           onPress={() => router.push(`/professor/aluno/${a.id}`)}
           semente={200 + i}
         />
       ))}
+      {!lista.length ? <Subtitulo centro>Ninguém neste grupo.</Subtitulo> : null}
     </Tela>
   );
 }
@@ -308,39 +426,44 @@ export function TelaAlunos() {
 // ---------- 30 · Perfil do aluno ----------
 
 export function TelaAlunoDetalhe({ id }: { id: string }) {
-  const a = alunos.find(x => x.id === id);
+  const { dados: a, erro, carregando, recarregar } = useApi(() => api.aluno(id), [id]);
   if (!a) {
-    return (
-      <Tela>
-        <Topo esquerda="arrow-back" onEsquerda={voltar} />
-        <Titulo>Aluno não encontrado</Titulo>
-      </Tela>
-    );
+    if (erro?.includes('não encontrado'))
+      return (
+        <Tela>
+          <Topo esquerda="arrow-back" onEsquerda={voltar} />
+          <Titulo>Aluno não encontrado</Titulo>
+        </Tela>
+      );
+    return <EsperaApi carregando={carregando} erro={erro} onTentar={recarregar} />;
   }
-  const st = situacao(a);
+  const st = a.status;
+  const lacuna = a.habilidades.find((h) => h.status === 'travado');
   return (
     <Tela>
-      <Topo esquerda="arrow-back" onEsquerda={voltar} centro={turmaDemo.nome} />
+      <Topo esquerda="arrow-back" onEsquerda={voltar} centro={a.turma?.nome ?? 'Estudo livre'} />
       <Sobretitulo>Registro pedagógico</Sobretitulo>
       <Titulo>{a.apelido}</Titulo>
       <View style={{ flexDirection: 'row', gap: 14 }}>
         <Cartao tom="suave" style={{ flex: 1 }}>
-          <Numero valor={a.questoesFeitas} rotulo="questões feitas" />
+          <Numero valor={a.questoes_feitas} rotulo="questões feitas" />
         </Cartao>
         <Cartao tom="suave" style={{ flex: 1 }}>
-          <Numero valor={`${taxaAcerto(a)}%`} rotulo="taxa de acerto" />
+          <Numero valor={`${Math.round(a.taxa_acerto * 100)}%`} rotulo="taxa de acerto" />
         </Cartao>
       </View>
       <Cartao tom={st === 'travado' ? 'destaque' : 'cinza'}>
         <EtiquetaStatus status={st} texto={st === 'travado' ? 'Precisa revisar a base' : st === 'aprendendo' ? 'Em aprendizagem' : 'Pode ajudar colegas'} />
         <TituloCartao>
-          {st === 'travado' ? `Lacuna em ${NOME_LACUNA.toLowerCase()}` : st === 'aprendendo' ? 'No caminho certo' : 'Base consolidada'}
+          {st === 'travado' && lacuna ? `Lacuna em ${lacuna.titulo.toLowerCase()}` : st === 'aprendendo' ? 'No caminho certo' : 'Base consolidada'}
         </TituloCartao>
-        <Corpo style={{ color: cor.texto2, fontSize: 15 }}>Interesses usados nas questões: {a.gostos.join(', ')}.</Corpo>
+        <Corpo style={{ color: cor.texto2, fontSize: 15 }}>
+          Interesses usados nas questões: {a.gostos.length ? a.gostos.join(', ') : 'nenhum escolhido'}.
+        </Corpo>
       </Cartao>
       <Rotulo>Pré-requisitos</Rotulo>
-      {prerequisitos.map((p, i) => (
-        <Linha key={p.id} titulo={p.nome} detalhe={p.descricao} direita={<EtiquetaStatus status={a.status[p.id]} />} semente={300 + i} />
+      {a.habilidades.map((h, i) => (
+        <Linha key={h.id} titulo={h.titulo} detalhe={h.descricao ?? undefined} direita={<EtiquetaStatus status={h.status} />} semente={300 + i} />
       ))}
     </Tela>
   );
@@ -349,14 +472,51 @@ export function TelaAlunoDetalhe({ id }: { id: string }) {
 // ---------- 31 · Anexar modelo de questão / criar atividade ----------
 
 export function TelaAtividade() {
+  const { dados, erro, carregando, recarregar, logada } = useTurma();
   const [coef, setCoef] = useState({ a: '1', b: '-5', c: '6' });
   const [contexto, setContexto] = useState('Altura da bola num chute');
   const [prazo, setPrazo] = useState('2 dias');
   const [aprovado, setAprovado] = useState(false);
   const [publicado, setPublicado] = useState(false);
-  const n = (s: string) => Number(s.replace(',', '.').replace('−', '-'));
-  const previa = previaModelo(n(coef.a), n(coef.b), n(coef.c));
-  const NOMES: Record<string, string> = { sinal_menos_b: 'sinal de −b', delta_sinal: 'sinal no Δ', divide_so_raiz: 'divide só a raiz' };
+  const [enviando, setEnviando] = useState(false);
+  const [previa, setPrevia] = useState<{ ok: true; dados: PreviaModelo } | { ok: false; motivo: string } | null>(null);
+  const n = (s: string) => Number(s.trim().replace(',', '.').replace('−', '-'));
+  const valores = { a: n(coef.a), b: n(coef.b), c: n(coef.c) };
+  const inteiros = Object.values(valores).every(Number.isInteger);
+  const habilidade = dados?.painel.turma.assunto ?? 'funcao_2grau';
+
+  useEffect(() => {
+    if (!inteiros) return;
+    let vivo = true;
+    const t = setTimeout(() => {
+      api
+        .previaModelo({ habilidade_id: habilidade, ...valores })
+        .then((d) => vivo && setPrevia({ ok: true, dados: d }))
+        .catch((e: unknown) => vivo && setPrevia({ ok: false, motivo: e instanceof Error ? e.message : String(e) }));
+    }, 350);
+    return () => {
+      vivo = false;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coef.a, coef.b, coef.c, habilidade]);
+
+  if (!logada) return <Redirect href={LOGIN} />;
+  if (!dados) return carregando || erro ? <EsperaApi carregando={carregando} erro={erro} onTentar={recarregar} /> : <SemTurma />;
+  const p = dados.painel;
+  const previaAtual = inteiros ? previa : { ok: false as const, motivo: 'Use números inteiros em a, b e c.' };
+
+  const publicar = async () => {
+    setEnviando(true);
+    try {
+      await api.criarModelo({ habilidade_id: habilidade, ...valores, contexto_base: contexto.trim(), turma_id: p.turma.id });
+      setPublicado(true);
+    } catch (e) {
+      setPrevia({ ok: false, motivo: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setEnviando(false);
+    }
+  };
   return (
     <Tela
       rodape={
@@ -365,7 +525,7 @@ export function TelaAtividade() {
             Atividade publicada · ver turma
           </BotaoPrimario>
         ) : (
-          <BotaoPrimario seta desabilitado={!previa.ok || !aprovado} onPress={() => setPublicado(true)}>
+          <BotaoPrimario seta carregando={enviando} desabilitado={!previaAtual?.ok || !aprovado} onPress={publicar}>
             Publicar para a turma
           </BotaoPrimario>
         )
@@ -377,43 +537,49 @@ export function TelaAtividade() {
       <Caixinha>
         <Bolha icone="groups" tamanho={36} />
         <Corpo style={{ flex: 1 }}>
-          {turmaDemo.nome} · {alunos.length} alunos · {assunto.nome}
+          {p.turma.nome} · {p.turma.total_alunos} alunos · {p.turma.assunto_titulo}
         </Corpo>
       </Caixinha>
       <Rotulo>Coeficientes da equação</Rotulo>
       <Mono>ax² + bx + c = 0</Mono>
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        {(['a', 'b', 'c'] as const).map(k => (
+        {(['a', 'b', 'c'] as const).map((k) => (
           <View key={k} style={{ flex: 1 }}>
-            <Campo rotulo={k} keyboardType="numbers-and-punctuation" value={coef[k]} onChangeText={t => setCoef(v => ({ ...v, [k]: t }))} />
+            <Campo rotulo={k} keyboardType="numbers-and-punctuation" value={coef[k]} onChangeText={(t) => setCoef((v) => ({ ...v, [k]: t }))} />
           </View>
         ))}
       </View>
       <Campo rotulo="Contexto base" icone="edit" value={contexto} onChangeText={setContexto} />
       <Cartao tom="suave">
-        <Rotulo>Prévia das alternativas</Rotulo>
-        {previa.ok ? (
+        <Rotulo>Prévia das alternativas (SymPy)</Rotulo>
+        {!previaAtual ? (
+          <Corpo style={{ color: cor.texto2 }}>Calculando…</Corpo>
+        ) : previaAtual.ok ? (
           <>
-            <Mono>Δ = {String(previa.delta).replace('.', ',')}</Mono>
-            {previa.alternativas.map((alt, i) => (
-              <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Text style={{ fontFamily: fonte.titulo, fontSize: 18, color: cor.tinta, width: 22 }}>{'ABCD'[i]}</Text>
+            <Mono>{previaAtual.dados.expressao} = 0</Mono>
+            {previaAtual.dados.alternativas.map((alt) => (
+              <View key={alt.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Text style={{ fontFamily: fonte.titulo, fontSize: 18, color: cor.tinta, width: 22 }}>{alt.id}</Text>
                 <Text style={{ flex: 1, fontFamily: fonte.mao, fontSize: 19, color: alt.correta ? cor.certo : cor.tinta }}>{alt.texto}</Text>
-                {alt.correta ? <EtiquetaStatus status="dominado" texto="gabarito" /> : <Etiqueta tom="cinza">{NOMES[alt.lacuna!]}</Etiqueta>}
+                {alt.correta ? (
+                  <EtiquetaStatus status="domina" texto="gabarito" />
+                ) : (
+                  <Etiqueta tom="cinza">{NOMES_LACUNA[alt.lacuna ?? ''] ?? alt.lacuna ?? 'erro'}</Etiqueta>
+                )}
               </View>
             ))}
           </>
         ) : (
-          <Corpo style={{ color: cor.erro }}>{previa.motivo}</Corpo>
+          <Corpo style={{ color: cor.erro }}>{previaAtual.motivo}</Corpo>
         )}
       </Cartao>
       <Rotulo>Prazo</Rotulo>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {['2 dias', '5 dias', '1 semana'].map(p => (
-          <Chip key={p} icone="event" texto={p} ativo={prazo === p} onPress={() => setPrazo(p)} />
+        {['2 dias', '5 dias', '1 semana'].map((pz) => (
+          <Chip key={pz} icone="event" texto={pz} ativo={prazo === pz} onPress={() => setPrazo(pz)} />
         ))}
       </View>
-      <Chip icone="verified" texto="Conferi os números e aprovo este modelo" ativo={aprovado} onPress={() => setAprovado(v => !v)} />
+      <Chip icone="verified" texto="Conferi os números e aprovo este modelo" ativo={aprovado} onPress={() => setAprovado((v) => !v)} />
     </Tela>
   );
 }

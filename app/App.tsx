@@ -2,8 +2,8 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-goog
 import { Kalam_400Regular, Kalam_700Bold } from '@expo-google-fonts/kalam';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
-import { api, buscarQuestao, Questao, ResponderRes } from './src/api';
+import { useEffect, useState } from 'react';
+import { api, Questao, ResponderRes } from './src/api';
 import {
   TelaDiagnostico,
   TelaExplicacao,
@@ -16,7 +16,7 @@ import {
 } from './src/telas';
 import { temaDe } from './src/temas';
 import { BotaoPrimario, Carregando, Corpo, Tela, Titulo } from './src/ui';
-import { salvarSessao } from './src/sessao';
+import { lerSessao, salvarSessao } from './src/sessao';
 import { TelaAssunto, TelaModo, TelaPartida } from './src/telas-aluno';
 
 // Fluxo da demo (sem biblioteca de navegação: um estado diz qual tela está aberta).
@@ -24,6 +24,7 @@ import { TelaAssunto, TelaModo, TelaPartida } from './src/telas-aluno';
 //                                     └─ assunto (livre) ─┴→ questao ─┬─ acertou → retorno
 //                                               └─ errou → diagnostico → explicacao → reforco → superada → questao
 type Etapa =
+  | 'carregando'
   | 'identificacao'
   | 'interesses'
   | 'modo'
@@ -38,13 +39,20 @@ type Etapa =
   | 'retorno';
 
 
-export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
+// Quem já entrou (POST /login ou cadastro anterior) pula identificação, gostos e turma.
+function contaDoAluno() {
+  const s = lerSessao();
+  return s.perfil === 'aluno' && s.alunoId ? s : null;
+}
+
+export default function App({ onConcluir, assunto }: { onConcluir?: () => void; assunto?: string } = {}) {
   const [fontes] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Kalam_400Regular, Kalam_700Bold });
 
-  const [etapa, setEtapa] = useState<Etapa>('identificacao');
-  const [apelido, setApelido] = useState('');
-  const [gostos, setGostos] = useState<string[]>([]);
-  const [alunoId, setAlunoId] = useState('');
+  const [conta] = useState(contaDoAluno);
+  const [etapa, setEtapa] = useState<Etapa>(conta ? 'carregando' : 'identificacao');
+  const [apelido, setApelido] = useState(conta?.nome ?? '');
+  const [gostos, setGostos] = useState<string[]>(conta?.gostos ?? []);
+  const [alunoId, setAlunoId] = useState(conta?.alunoId ?? '');
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -63,23 +71,36 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
       await f();
     } catch (e) {
       console.warn(e);
-      setErro(String(e));
+      setErro(e instanceof Error ? e.message : String(e));
     } finally {
       setCarregando(false);
     }
   }
 
-  const entrar = (codigo: string) =>
+  /** Busca a questão do assunto e abre o ponto de partida (turma) ou a questão (livre). */
+  const comecar = async (id: string, habilidade: string, naTurma: boolean) => {
+    const q = await api.questao({ aluno_id: id, habilidade_id: habilidade });
+    setOriginal(q);
+    setResultado(undefined);
+    setEtapa(naTurma ? 'partida' : 'questao');
+  };
+
+  // Cadastro de verdade: POST /entrar grava o aluno no banco e ele fica logado.
+  const entrar = (codigo: string, assuntoLivre?: string) =>
     tentar(async () => {
       const a = await api.entrar({ codigo_turma: codigo, apelido, gostos });
       setAlunoId(a.aluno_id);
-      salvarSessao({ apelido, gostos, turma: a.turma_id });
-      // modo livre ainda não tem escolha de assunto na demo: cai em função do 2º grau
-      const q = await api.questao({ aluno_id: a.aluno_id, habilidade_id: a.assunto ?? 'funcao_2grau' });
-      setOriginal(q);
-      setResultado(undefined);
-      setEtapa(a.turma_id ? 'partida' : 'questao');
+      salvarSessao({
+        perfil: 'aluno', alunoId: a.aluno_id, professorId: null, nome: apelido, gostos,
+        turmaId: a.turma_id, assunto: a.assunto, turmaAtual: null,
+      });
+      await comecar(a.aluno_id, a.assunto ?? assuntoLivre ?? 'funcao_2grau', !!a.turma_id);
     });
+
+  useEffect(() => {
+    if (conta) tentar(() => comecar(conta.alunoId!, assunto ?? conta.assunto ?? 'funcao_2grau', !!conta.turmaId && !assunto));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const responderOriginal = (alternativa: string, rascunho: string, analiseId?: string) =>
     tentar(async () => {
@@ -117,9 +138,8 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
   const voltarOriginal = () =>
     tentar(async () => {
       const p = resultado?.res.proximo;
-      const id = p?.tipo === 'voltar' ? p.questao_id : original!.questao_id;
-      const q = (await buscarQuestao(id)) ?? original!;
-      setOriginal(q);
+      // A questão original já está guardada; o backend volta para ela pelo id.
+      if (p?.tipo === 'voltar' && p.questao_id !== original!.questao_id) console.warn('voltar para outra questão', p.questao_id);
       setResultado(undefined);
       setChave((k) => k + 1);
       setEtapa('questao');
@@ -136,11 +156,24 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
   if (!fontes) return <Carregando texto="Carregando…" />;
   if (erro)
     return (
-      <Tela rodape={<BotaoPrimario onPress={() => setErro(null)}>Tentar de novo</BotaoPrimario>}>
+      <Tela
+        rodape={
+          <BotaoPrimario
+            onPress={() => {
+              setErro(null);
+              if (etapa === 'carregando') onConcluir?.();
+            }}
+          >
+            {etapa === 'carregando' && onConcluir ? 'Voltar' : 'Tentar de novo'}
+          </BotaoPrimario>
+        }
+      >
         <Titulo>Ops, algo deu errado</Titulo>
-        <Corpo>Não conseguimos falar com o servidor agora. Confira a internet e tente de novo.</Corpo>
+        <Corpo>{erro}</Corpo>
       </Tela>
     );
+
+  if (etapa === 'carregando') return <Carregando texto="Preparando sua questão…" />;
 
   const tela = (() => {
     switch (etapa) {
@@ -168,11 +201,11 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
       case 'modo':
         return <TelaModo onVoltar={() => setEtapa('interesses')} onTurma={() => setEtapa('turma')} onLivre={() => setEtapa('assunto')} />;
       case 'assunto':
-        return <TelaAssunto onVoltar={() => setEtapa('modo')} onComecar={() => entrar('')} carregando={carregando} />;
+        return <TelaAssunto onVoltar={() => setEtapa('modo')} onComecar={(id) => entrar('', id)} carregando={carregando} />;
       case 'turma':
         return <TelaTurma onVoltar={() => setEtapa('modo')} onEntrar={entrar} carregando={carregando} />;
       case 'partida':
-        return <TelaPartida tema={tema.nome} onComecar={() => setEtapa('questao')} />;
+        return <TelaPartida tema={tema.nome} alunoId={alunoId} onComecar={() => setEtapa('questao')} />;
       case 'questao':
         return (
           <TelaQuestao
@@ -180,7 +213,7 @@ export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
             questao={original!}
             apelido={apelido}
             tema={tema}
-            onFechar={() => setEtapa('turma')}
+            onFechar={() => (conta && onConcluir ? onConcluir() : setEtapa('turma'))}
             onResponder={responderOriginal}
             alunoId={alunoId}
             carregando={carregando}
