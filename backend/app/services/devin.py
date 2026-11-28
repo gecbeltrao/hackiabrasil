@@ -91,6 +91,12 @@ class DevinClient:
             session_id = session["session_id"]
             primeira_consulta = True
             while True:
+                # Turno encerrado com saída: o Devin entregou a resposta final e ficou esperando
+                # o usuário. Precisa vir antes de _abandonar, que trata waiting_for_user como abandono.
+                output = session.get("structured_output")
+                if session.get("status_detail") == "waiting_for_user" and isinstance(output, dict) and output:
+                    sucesso = True
+                    return output
                 if self._abandonar(session):
                     return None
                 if session.get("status") == "exit" or session.get("status_detail") == "finished":

@@ -76,3 +76,13 @@ def test_catalogo_e_notacao_display():
         texto = ia.contextualizar_fallback(base, expressao, ["skate"])
         assert esperado in texto and "**" not in texto and "5*x" not in texto
         assert ia.validar_enunciado(texto, base, expressao)
+
+
+def test_enunciado_igual_a_base_vira_texto_com_gosto():
+    """O Devin às vezes devolve a pergunta sem cenário: aí o texto pronto (com o gosto) é melhor."""
+    from app.services import ia
+    base, expr = "Encontre as raízes de x² − 5x + 6 = 0.", "x**2 - 5*x + 6"
+    texto = ia.selecionar_enunciado({"enunciado": "Encontre as raízes de x² − 5x + 6 = 0."}, base, expr, ["skate"])
+    assert texto == ia.contextualizar_fallback(base, expr, ["skate"])
+    com_cenario = "Na pista de skate, a Ana fez uma manobra. Encontre as raízes de x² − 5x + 6 = 0."
+    assert ia.selecionar_enunciado({"enunciado": com_cenario}, base, expr, ["skate"]) == com_cenario
