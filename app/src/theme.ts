@@ -1,26 +1,31 @@
-// Tokens do DESIGN.md (Stitch).
+// Identidade "caderno rabiscado": papel quadriculado, caneta azul,
+// marca-texto amarelo, correção em vermelho e tudo desenhado à mão (rough.js).
 export const cor = {
-  fundo: '#f7fafe',
+  fundo: '#fbf8f1', // papel
+  grade: '#dfe7f1', // linhas do quadriculado
   branco: '#ffffff',
-  primaria: '#00609b',
-  tinta: '#0F1E2E', // botões escuros e títulos
-  texto: '#0F1E2E',
-  texto2: '#52657A',
-  destaque: '#B7E3FF', // card azul forte
-  suave: '#e4f0fb', // card azul claro
-  cinza: '#e5e8ec', // chips e alternativas
-  borda: '#D7E2EA',
-  erro: '#ba1a1a',
-  erroFundo: '#ffdad6',
+  primaria: '#1f4fd1', // caneta azul
+  tinta: '#1b1f3b', // grafite / traço principal
+  texto: '#1b1f3b',
+  texto2: '#5b6275',
+  destaque: '#fff1a8', // marca-texto (fundo)
+  marcaTexto: '#ffe066', // marca-texto (traço)
+  suave: '#ffffff', // folha branca
+  cinza: '#f3efe4', // papel envelhecido
+  borda: '#c9d3e3',
+  erro: '#d62828', // caneta vermelha
+  erroFundo: '#fde2e2',
+  certo: '#2a9d55', // visto verde
 };
 
 export const fonte = {
-  titulo: 'Manrope_700Bold',
-  tituloMedio: 'Manrope_600SemiBold',
+  titulo: 'Kalam_700Bold', // letra de mão
+  tituloMedio: 'Kalam_700Bold',
+  mao: 'Kalam_400Regular',
   texto: 'Inter_400Regular',
   textoMedio: 'Inter_500Medium',
   textoForte: 'Inter_600SemiBold',
-  mono: 'Courier',
+  mono: 'Kalam_400Regular', // contas escritas à mão
 };
 
-export const raio = { card: 28, botao: 999, chip: 999, campo: 20 };
+export const raio = { card: 6, botao: 6, chip: 6, campo: 6 };

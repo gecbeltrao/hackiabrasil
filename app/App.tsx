@@ -1,5 +1,5 @@
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
-import { Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
+import { Kalam_400Regular, Kalam_700Bold } from '@expo-google-fonts/kalam';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
@@ -41,7 +41,7 @@ const TEMAS: Record<string, string> = {
 };
 
 export default function App() {
-  const [fontes] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Manrope_600SemiBold, Manrope_700Bold });
+  const [fontes] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Kalam_400Regular, Kalam_700Bold });
 
   const [etapa, setEtapa] = useState<Etapa>('identificacao');
   const [apelido, setApelido] = useState('');
