@@ -1,8 +1,8 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Questao, ResponderRes } from './api';
-import { Parabola, QuadroSinal, RetaInversao } from './desenhos';
+import { Lacuna, Questao, ResponderRes } from './api';
+import { Parabola, QuadroErro, RetaInversao } from './desenhos';
 import { FotoResolucao } from './foto';
 import { Tema, TEMAS } from './temas';
 import { cor, fonte } from './theme';
@@ -400,8 +400,8 @@ export function TelaExplicacao({
       </Cartao>
       <Cartao tom="suave">
         <Cabeca icone="swap-horiz" n={2} titulo="Substituindo o valor real" />
-        {res.lacuna === 'sinal_menos_b' ? (
-          <QuadroAnimado />
+        {res.lacuna ? (
+          <QuadroAnimado key={res.lacuna} lacuna={res.lacuna} />
         ) : (
           <Text style={{ fontFamily: fonte.titulo, fontSize: 22, textAlign: 'center', color: cor.texto }}>
             {e.formula}
@@ -418,7 +418,7 @@ export function TelaExplicacao({
 
 // Quadro que se desenha sozinho, uma etapa a cada ~1 s; "ver de novo" recomeça.
 const ETAPAS_QUADRO = 4;
-function QuadroAnimado() {
+function QuadroAnimado({ lacuna }: { lacuna: Lacuna }) {
   const [etapa, setEtapa] = useState(0);
   useEffect(() => {
     if (etapa >= ETAPAS_QUADRO) return;
@@ -427,7 +427,7 @@ function QuadroAnimado() {
   }, [etapa]);
   return (
     <View style={{ alignItems: 'center', gap: 4 }}>
-      <QuadroSinal etapa={etapa} largura={300} />
+      <QuadroErro lacuna={lacuna} etapa={etapa} largura={300} />
       {etapa >= ETAPAS_QUADRO ? (
         <Pressable onPress={() => setEtapa(0)} accessibilityRole="button" hitSlop={8}>
           <Text style={{ fontFamily: fonte.textoForte, fontSize: 13, color: cor.primaria }}>↻ ver de novo</Text>

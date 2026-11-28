@@ -102,79 +102,159 @@ export function RetaInversao({ n = 8, largura = 360 }: { n?: number; largura?: n
   );
 }
 
-// Quadro da explicação (lacuna sinal_menos_b): aparece em etapas, como alguém
-// explicando no quadro: b = −5 → risca o "−b = −5" → seta "oposto" → +5 → conta certa.
-// Sem coordenadas vindas da IA: só os números mudam.
-export function QuadroSinal({ etapa, b = -5, largura = 360 }: { etapa: number; b?: number; largura?: number }) {
+// Quadro da explicação: aparece em etapas, como alguém explicando no quadro.
+// 1) o que vale e o que o aluno escreveu · 2) risca o errado · 3) seta até o certo
+// 4) a conta certa grifada. Um roteiro por lacuna; a IA não desenha nada.
+type Lacuna = 'sinal_menos_b' | 'delta_sinal' | 'divide_so_raiz';
+
+interface Roteiro {
+  topo: string; // linha de cima: o que se sabe
+  rotulo: string; // começo da linha do meio
+  rotuloX: number; // onde o rótulo termina
+  errado: string; // o que o aluno escreveu
+  erradoLarg: number; // largura aproximada do errado (para o risco)
+  seta: string; // rótulo da seta
+  regra: string; // regra em letra menor
+  final: string; // a conta certa, grifada
+  certo?: string; // valor certo à direita (sinal e Δ)
+  fracao?: { cima: string; baixo: string }; // fração à direita (divisão)
+}
+
+const s = (x: number) => (x < 0 ? `−${-x}` : `${x}`);
+const comSinal = (x: number) => (x < 0 ? `−${-x}` : `+${x}`);
+
+function roteiro(lacuna: Lacuna, b: number): Roteiro {
+  const mb = -b;
+  if (lacuna === 'delta_sinal')
+    return {
+      topo: 'Δ = b² − 4·a·c',
+      rotulo: '−4ac =',
+      rotuloX: 150,
+      errado: '+24',
+      erradoLarg: 50,
+      seta: 'menos vezes mais',
+      certo: '−24',
+      regra: '−4·1·6 = −24',
+      final: `Δ = ${b * b} − 24 = ${b * b - 24}`,
+    };
+  if (lacuna === 'divide_so_raiz')
+    return {
+      topo: 't = (−b ± √Δ) / 2a',
+      rotulo: 't =',
+      rotuloX: 78,
+      errado: `${mb} ± 1/2`,
+      erradoLarg: 104,
+      seta: 'o 2 divide tudo',
+      fracao: { cima: `${mb} ± 1`, baixo: '2' },
+      regra: `(${mb} + 1)/2   e   (${mb} − 1)/2`,
+      final: `t = (${mb} ± 1) / 2 → 3 ou 2`,
+    };
+  return {
+    topo: `b = ${s(b)}`,
+    rotulo: '−b =',
+    rotuloX: 176,
+    errado: s(b),
+    erradoLarg: 46,
+    seta: 'oposto',
+    certo: comSinal(mb),
+    regra: `−(${s(b)}) = ${comSinal(mb)}`,
+    final: `t = (${mb} ± 1) / 2 → 3 ou 2`,
+  };
+}
+
+export function QuadroErro({
+  lacuna,
+  etapa,
+  b = -5,
+  largura = 360,
+}: {
+  lacuna: Lacuna;
+  etapa: number;
+  b?: number;
+  largura?: number;
+}) {
   const W = 360;
   const H = 250;
-  const menosB = -b;
-  const nb = (v: number) => (v < 0 ? `−${-v}` : `+${v}`);
-  const s = (x: number) => (x < 0 ? `−${-x}` : `${x}`);
+  const r = roteiro(lacuna, b);
+  const x0 = r.rotuloX + 14; // início do errado
+  const x1 = x0 + r.erradoLarg; // fim do errado
+  const alvo = 300; // centro do certo / da fração
   const formas = [
-    // 2: risco vermelho em cima do valor errado
-    etapa >= 2 && gerador.line(184, 100, 238, 90, { stroke: cor.erro, strokeWidth: 2.5, roughness: 1, seed: 11 }),
-    // 3: seta "oposto" do errado para o certo
+    // 2: risco vermelho em cima do que o aluno escreveu
+    etapa >= 2 && gerador.line(x0 - 4, 100, x1 + 4, 90, { stroke: cor.erro, strokeWidth: 2.5, roughness: 1, seed: 11 }),
+    // 3: seta do errado até o certo
     etapa >= 3 &&
       gerador.curve(
         [
-          [222, 78],
-          [262, 40],
-          [300, 76],
+          [(x0 + x1) / 2, 74],
+          [((x0 + x1) / 2 + alvo) / 2, 38],
+          [alvo - 2, 62],
         ],
         { stroke: cor.primaria, strokeWidth: 2.5, roughness: 0.9, seed: 13 },
       ),
     etapa >= 3 &&
       gerador.linearPath(
         [
-          [288, 70],
-          [301, 80],
-          [306, 64],
+          [alvo - 14, 56],
+          [alvo - 1, 66],
+          [alvo + 4, 50],
         ],
         { stroke: cor.primaria, strokeWidth: 2.5, roughness: 0.6, seed: 14 },
       ),
-    // 4: sublinhado de marca-texto na conta certa
+    // 3 (divisão): traço de fração cobrindo o numerador inteiro
+    etapa >= 3 && r.fracao && gerador.line(alvo - 44, 98, alvo + 44, 96, { stroke: cor.primaria, strokeWidth: 3, roughness: 0.8, seed: 16 }),
+    // 4: marca-texto na conta certa
     etapa >= 4 && gerador.line(40, 214, 320, 214, { stroke: cor.marcaTexto, strokeWidth: 10, roughness: 1.5, seed: 15 }),
   ].filter(Boolean) as Forma[];
   return (
     <Svg width={largura} height={(largura / W) * H} viewBox={`0 0 ${W} ${H}`}>
       <Rabisco formas={formas} />
       {etapa >= 1 ? (
-        <SvgText fontFamily="Kalam_400Regular" x={180} y={34} fontSize={24} fill={cor.tinta} textAnchor="middle">
-          b = {s(b)}
-        </SvgText>
-      ) : null}
-      {etapa >= 1 ? (
         <>
-          <SvgText fontFamily="Kalam_700Bold" x={176} y={106} fontSize={30} fill={cor.tinta} textAnchor="end">
-            −b =
+          <SvgText fontFamily="Kalam_400Regular" x={180} y={30} fontSize={22} fill={cor.tinta} textAnchor="middle">
+            {r.topo}
           </SvgText>
-          <SvgText fontFamily="Kalam_700Bold" x={190} y={106} fontSize={30} fill={etapa >= 2 ? cor.erro : cor.tinta}>
-            {s(b)}
+          <SvgText fontFamily="Kalam_700Bold" x={r.rotuloX} y={106} fontSize={30} fill={cor.tinta} textAnchor="end">
+            {r.rotulo}
+          </SvgText>
+          <SvgText fontFamily="Kalam_700Bold" x={x0} y={106} fontSize={30} fill={etapa >= 2 ? cor.erro : cor.tinta}>
+            {r.errado}
           </SvgText>
         </>
       ) : null}
       {etapa >= 2 ? (
-        <SvgText fontFamily="Inter_500Medium" x={212} y={136} fontSize={13} fill={cor.erro} textAnchor="middle">
+        <SvgText fontFamily="Inter_500Medium" x={(x0 + x1) / 2} y={134} fontSize={13} fill={cor.erro} textAnchor="middle">
           você escreveu
         </SvgText>
       ) : null}
       {etapa >= 3 ? (
         <>
-          <SvgText fontFamily="Inter_500Medium" x={262} y={34} fontSize={13} fill={cor.primaria} textAnchor="middle">
-            oposto
+          <SvgText fontFamily="Inter_500Medium" x={alvo} y={142} fontSize={13} fill={cor.primaria} textAnchor="middle">
+            {r.seta}
           </SvgText>
-          <SvgText fontFamily="Kalam_700Bold" x={302} y={110} fontSize={34} fill={cor.primaria} textAnchor="middle">
-            {nb(menosB)}
-          </SvgText>
+          {r.certo ? (
+            <SvgText fontFamily="Kalam_700Bold" x={alvo} y={110} fontSize={34} fill={cor.primaria} textAnchor="middle">
+              {r.certo}
+            </SvgText>
+          ) : null}
+          {r.fracao ? (
+            <>
+              <SvgText fontFamily="Kalam_700Bold" x={alvo} y={90} fontSize={26} fill={cor.primaria} textAnchor="middle">
+                {r.fracao.cima}
+              </SvgText>
+              <SvgText fontFamily="Kalam_700Bold" x={alvo} y={124} fontSize={26} fill={cor.primaria} textAnchor="middle">
+                {r.fracao.baixo}
+              </SvgText>
+            </>
+          ) : null}
           <SvgText fontFamily="Kalam_400Regular" x={180} y={166} fontSize={20} fill={cor.texto2} textAnchor="middle">
-            −({s(b)}) = {nb(menosB)}
+            {r.regra}
           </SvgText>
         </>
       ) : null}
       {etapa >= 4 ? (
         <SvgText fontFamily="Kalam_700Bold" x={180} y={208} fontSize={24} fill={cor.tinta} textAnchor="middle">
-          t = ({menosB} ± 1) / 2 → 3 ou 2
+          {r.final}
         </SvgText>
       ) : null}
     </Svg>
