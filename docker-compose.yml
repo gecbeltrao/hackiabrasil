@@ -1,0 +1,48 @@
+# Backend + Postgres. Na raiz do projeto:
+#   docker compose up --build        (primeira vez / mudou requirements)
+#   docker compose up                (dia a dia; o código recarrega sozinho)
+#   docker compose down -v           (apaga o banco e roda o schema/seed de novo)
+# API: http://localhost:8000/docs   ·   banco: localhost:5432 (adaptia/adaptia)
+# Porta ocupada? API_PORT=8010 DB_PORT=5433 docker compose up
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: adaptia
+      POSTGRES_USER: adaptia
+      POSTGRES_PASSWORD: adaptia
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - dados:/var/lib/postgresql/data
+      - ./backend/db/init:/docker-entrypoint-initdb.d:ro,z   # z = SELinux (Fedora); ignorado no Windows/Mac
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adaptia -d adaptia"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    command: ["uvicorn", "main:app", "--host", "::", "--port", "8000", "--reload"]
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://adaptia:adaptia@db:5432/adaptia
+      FOTOS_DIR: /fotos
+      # no Windows o Docker não repassa os eventos de arquivo: sem isto o --reload não vê as mudanças
+      WATCHFILES_FORCE_POLLING: "true"
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - ./backend:/app:z
+      - fotos:/fotos
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  dados:
+  fotos:

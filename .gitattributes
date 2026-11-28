@@ -1,0 +1,5 @@
+# Scripts e SQL com LF mesmo no Windows (o Postgres do container lê os .sql de init).
+*.sql text eol=lf
+*.sh text eol=lf
+Dockerfile text eol=lf
+docker-compose.yml text eol=lf

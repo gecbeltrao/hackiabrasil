@@ -4,3 +4,7 @@ __pycache__/
 .env
 dist/
 .expo/
+backend/fotos/
+backend/scripts/*.jpg
+backend/scripts/*.jpeg
+backend/scripts/*.png
