@@ -113,3 +113,11 @@ def test_normalizar_codigo():
     assert normalizar_codigo(" mat 10a\n") == "MAT10A"
     assert normalizar_codigo("MAT 10A") == "MAT10A"
     assert normalizar_codigo("   ") == ""
+
+
+@pytest.mark.parametrize("campo", ["apelido", "codigo_turma"])
+def test_caractere_de_controle_vira_422_e_nao_chega_no_banco(db, campo):
+    corpo = {"codigo_turma": "", "apelido": "Ana", "gostos": [], campo: "A\x00na"}
+    r = client.post("/entrar", json=corpo)
+    assert r.status_code == 422
+    assert db.alunos == []

@@ -1,9 +1,10 @@
 """Modelos Pydantic: o contrato com o app (CONTRATO.md).
 Espelhado nos tipos de app/src/api.ts — mantenha os dois em sincronia."""
 
+import unicodedata
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 # Os 3 erros conhecidos (CONTRATO.md › Rota 3). Cada alternativa errada é um deles.
 Lacuna = Literal["sinal_menos_b", "delta_sinal", "divide_so_raiz"]
@@ -23,6 +24,14 @@ class EntrarIn(BaseModel):
     codigo_turma: str = Field("", description="Vazio = modo livre (sem turma).")
     apelido: str = Field(min_length=1, max_length=40)
     gostos: list[Gosto] = Field(default_factory=list, max_length=MAX_GOSTOS)
+
+    @field_validator("codigo_turma", "apelido")
+    @classmethod
+    def sem_caracteres_de_controle(cls, v: str) -> str:
+        # O Postgres recusa \x00 em text; sem isto vira 503 em vez de 422.
+        if any(unicodedata.category(c) == "Cc" and c not in "\t\n\r" for c in v):
+            raise ValueError("Use só letras, números e espaços.")
+        return v
 
 
 class EntrarOut(BaseModel):
