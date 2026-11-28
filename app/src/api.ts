@@ -32,6 +32,7 @@ export interface Questao {
   questao_id: string;
   habilidade_id: string;
   titulo?: string; // ex.: "Trajetória da bola" [extra, não está no contrato]
+  fechamento?: string; // frase que conecta a resposta ao tema [extra]
   enunciado: string;
   expressao: string;
   alternativas: Alternativa[];
@@ -81,14 +82,79 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 
 const espera = (ms = 600) => new Promise((res) => setTimeout(res, ms));
 
+// Contexto por tema: a matemática é sempre t² − 5t + 6 = 0 (mesmas alternativas
+// e mesmos erros mapeados); só muda a história em volta.
+interface Contexto {
+  titulo: string;
+  enunciado: string;
+  fechamento: string;
+  exemplo: Record<Lacuna, string>;
+  media: string; // enunciado da questão de frações
+}
+const CONTEXTOS: Record<string, Contexto> = {
+  futebol: {
+    titulo: 'Trajetória da Bola',
+    enunciado: 'Num chute, a altura da bola é h(t) = −t² + 5t − 6. Ela toca o chão quando h = 0',
+    fechamento: 'A bola sai do chão em t = 2 s e volta a tocá-lo em t = 3 s.',
+    exemplo: {
+      sinal_menos_b: 'No saldo de gols: anular 5 gols contra é o mesmo que ganhar 5 a favor.',
+      delta_sinal: 'Se o time tem 25 pontos e perde 24 numa punição, fica com 1, não com 49.',
+      divide_so_raiz: 'Dividir 6 gols em 2 jogos: (5 + 1) / 2 = 3 por jogo, não 5 + 1/2.',
+    },
+    media: 'O time fez 5 gols num jogo e 1 no outro. Qual a média de gols por jogo?',
+  },
+  games: {
+    titulo: 'O Pulo do Personagem',
+    enunciado: 'Num jogo de plataforma, a altura do personagem é h(t) = −t² + 5t − 6. Ele pisa na plataforma quando h = 0',
+    fechamento: 'O personagem sai da plataforma em t = 2 s e pousa de novo em t = 3 s.',
+    exemplo: {
+      sinal_menos_b: 'Anular uma penalidade de −5 de vida é o mesmo que ganhar +5 de vida.',
+      delta_sinal: 'Com 25 de XP e perdendo 24 num dano, sobra 1 de XP, não 49.',
+      divide_so_raiz: 'Dividir 6 moedas entre 2 jogadores: (5 + 1) / 2 = 3 para cada, não 5 + 1/2.',
+    },
+    media: 'Você fez 5 pontos numa fase e 1 na outra. Qual a média de pontos por fase?',
+  },
+  musica: {
+    titulo: 'O Confete do Show',
+    enunciado: 'Num show, a altura de um confete lançado do palco é h(t) = −t² + 5t − 6. Ele toca o palco quando h = 0',
+    fechamento: 'O confete sai do palco em t = 2 s e cai de volta em t = 3 s.',
+    exemplo: {
+      sinal_menos_b: 'Desfazer uma baixada de 5 no volume é o mesmo que aumentar o volume em 5.',
+      delta_sinal: 'Com 25 pessoas na pista e saindo 24, fica 1, não 49.',
+      divide_so_raiz: 'Dividir 6 batidas em 2 compassos: (5 + 1) / 2 = 3 por compasso, não 5 + 1/2.',
+    },
+    media: 'Uma música tocou 5 vezes num dia e 1 no outro. Qual a média por dia?',
+  },
+  skate: {
+    titulo: 'O Ollie no Skate',
+    enunciado: 'Num ollie, a altura do skate é h(t) = −t² + 5t − 6. Ele toca o chão quando h = 0',
+    fechamento: 'O skate sai do chão em t = 2 s e volta a tocá-lo em t = 3 s.',
+    exemplo: {
+      sinal_menos_b: 'Desfazer uma queda que tirou 5 pontos é o mesmo que ganhar 5 pontos.',
+      delta_sinal: 'Com 25 pontos e uma penalidade de 24, sobra 1 ponto, não 49.',
+      divide_so_raiz: 'Dividir 6 manobras em 2 voltas: (5 + 1) / 2 = 3 por volta, não 5 + 1/2.',
+    },
+    media: 'Você acertou 5 manobras numa volta e 1 na outra. Qual a média por volta?',
+  },
+};
+const GENERICO: Contexto = {
+  titulo: 'O Lançamento',
+  enunciado: 'A altura de um objeto lançado para cima é h(t) = −t² + 5t − 6. Ele toca o chão quando h = 0',
+  fechamento: 'O objeto sai do chão em t = 2 s e volta a tocá-lo em t = 3 s.',
+  exemplo: {
+    sinal_menos_b: 'Perdoar uma dívida de 5 reais é o mesmo que ganhar 5 reais.',
+    delta_sinal: 'Com 25 reais e gastando 24, sobra 1 real, não 49.',
+    divide_so_raiz: 'Dividir 6 reais entre 2 pessoas: (5 + 1) / 2 = 3 para cada, não 5 + 1/2.',
+  },
+  media: 'Você leu 5 páginas num dia e 1 no outro. Qual a média por dia?',
+};
+let contexto: Contexto = CONTEXTOS.futebol;
+
 const QUESTOES: Record<string, Questao> = {
   q1: {
     questao_id: 'q1',
     habilidade_id: 'funcao_2grau',
-    titulo: 'Trajetória da Bola',
-    enunciado:
-      'Num chute, a altura da bola é h(t) = −t² + 5t − 6. Ela toca o chão quando h = 0, ' +
-      'ou seja, quando t² − 5t + 6 = 0. Em quais instantes isso acontece?',
+    enunciado: '', // preenchido por personalizar()
     expressao: 't² − 5t + 6 = 0',
     alternativas: [
       { id: 'A', texto: 't = −1 s  e  t = 6 s' }, // errou o sinal no Δ (Δ = 49)
@@ -114,7 +180,7 @@ const QUESTOES: Record<string, Questao> = {
     questao_id: 'qb2',
     habilidade_id: 'fracoes',
     titulo: 'Praticando frações',
-    enunciado: 'O time fez 5 gols num jogo e 1 no outro. Qual a média de gols por jogo?',
+    enunciado: '', // preenchido por personalizar()
     expressao: '(5 + 1) / 2 = ?',
     alternativas: [
       { id: 'A', texto: '5,5' },
@@ -135,7 +201,7 @@ const RESOLUCAO: Record<string, string[]> = {
     't² − 5t + 6 = 0',
     'a = 1, b = −5, c = 6, Δ = 25 − 24 = 1',
     't = (−(−5) ± 1) / 2 = (5 ± 1) / 2',
-    't₁ = 3 s  e  t₂ = 2 s',
+    't₁ = 2 s  e  t₂ = 3 s',
   ],
   qb1: ['−(−8) = +8', 'O oposto de −8 é +8.'],
   qb2: ['(5 + 1) / 2 = 6 / 2 = 3', 'O 2 divide o numerador inteiro: 5 + 1 = 6, e 6 / 2 = 3.'],
@@ -150,7 +216,7 @@ const ERROS_Q1: Record<string, { lacuna: Lacuna; habilidade_base: string; explic
       calculo: 't = (−5 ± 1) / 2',
       teoria: 'O sinal de menos na fórmula significa o oposto de b.',
       formula: '−(−5) = +5',
-      exemplo: 'No saldo de gols: anular 5 gols contra é o mesmo que ganhar 5 a favor.',
+      exemplo: '', // vem do tema
     },
   },
   A: {
@@ -161,7 +227,7 @@ const ERROS_Q1: Record<string, { lacuna: Lacuna; habilidade_base: string; explic
       calculo: 'Δ = 25 + 24 = 49',
       teoria: 'Δ = b² − 4ac. Com a = 1 e c = 6, o termo −4ac vale −24.',
       formula: 'Δ = (−5)² − 4·1·6 = 25 − 24 = 1',
-      exemplo: 'Se o time tem 25 pontos e perde 24 numa punição, fica com 1, não com 49.',
+      exemplo: '', // vem do tema
     },
   },
   D: {
@@ -172,7 +238,7 @@ const ERROS_Q1: Record<string, { lacuna: Lacuna; habilidade_base: string; explic
       calculo: 't = 5 ± 1/2',
       teoria: 'Em x = (−b ± √Δ) / 2a, tudo o que está em cima é dividido por 2a.',
       formula: 't = (5 ± 1) / 2  →  3 ou 2',
-      exemplo: 'Dividir 6 gols em 2 jogos: (5 + 1) / 2 = 3 por jogo, não 5 + 1/2.',
+      exemplo: '', // vem do tema
     },
   },
 };
@@ -180,9 +246,24 @@ const ERROS_Q1: Record<string, { lacuna: Lacuna; habilidade_base: string; explic
 // questão base → questão original para onde voltar
 const voltarPara: Record<string, string> = {};
 
+// aplica o tema escolhido na questão e na explicação
+function personalizar(q: Questao): Questao {
+  if (q.questao_id === 'q1')
+    return {
+      ...q,
+      titulo: contexto.titulo,
+      enunciado: contexto.enunciado + ', ou seja, quando t² − 5t + 6 = 0. Em quais instantes isso acontece?',
+      fechamento: contexto.fechamento,
+    };
+  if (q.questao_id === 'qb2') return { ...q, enunciado: contexto.media };
+  return q;
+}
+const comExemplo = (lacuna: Lacuna, e: Explicacao): Explicacao => ({ ...e, exemplo: contexto.exemplo[lacuna] });
+
 const mock = {
   async entrar(req: EntrarReq): Promise<EntrarRes> {
     await espera();
+    contexto = CONTEXTOS[req.gostos[0]] ?? GENERICO;
     const livre = req.codigo_turma.trim() === '';
     return {
       aluno_id: 'a1',
@@ -193,8 +274,8 @@ const mock = {
 
   async questao(req: QuestaoReq): Promise<Questao> {
     await espera(900); // a IA demora
-    if (req.habilidade_id === 'funcao_2grau') return QUESTOES.q1;
-    return QUESTOES[QUESTAO_BASE[req.habilidade_id] ?? 'qb1'];
+    if (req.habilidade_id === 'funcao_2grau') return personalizar(QUESTOES.q1);
+    return personalizar(QUESTOES[QUESTAO_BASE[req.habilidade_id] ?? 'qb1']);
   },
 
   async responder(req: ResponderReq): Promise<ResponderRes> {
@@ -217,7 +298,7 @@ const mock = {
         correta,
         lacuna: e.lacuna,
         habilidade_base: hab,
-        explicacao: e.explicacao,
+        explicacao: comExemplo(e.lacuna, e.explicacao),
         desenho: e.lacuna,
         proximo: { tipo: 'questao_base', habilidade_id: hab, voltar_para: voltarPara[req.questao_id] },
       };
@@ -229,7 +310,7 @@ const mock = {
       correta,
       lacuna: e.lacuna,
       habilidade_base: e.habilidade_base,
-      explicacao: e.explicacao,
+      explicacao: comExemplo(e.lacuna, e.explicacao),
       desenho: e.lacuna,
       proximo: { tipo: 'questao_base', habilidade_id: e.habilidade_base, voltar_para: 'q1' },
     };
@@ -249,5 +330,6 @@ export const api = USE_MOCK
 // Para reabrir uma questão já gerada (proximo.tipo === 'voltar').
 // No backend real isso pode virar GET /questao/{id}; no mock vem do cache.
 export async function buscarQuestao(questao_id: string): Promise<Questao | undefined> {
-  return QUESTOES[questao_id];
+  const q = QUESTOES[questao_id];
+  return q && personalizar(q);
 }

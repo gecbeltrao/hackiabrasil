@@ -45,7 +45,7 @@ export function Parabola({ largura = 360 }: { largura?: number }) {
   return (
     <Svg width={largura} height={(largura / W) * H} viewBox={`0 0 ${W} ${H}`}>
       <Rabisco formas={formas} />
-      <Circle cx={180} cy={22} r={6} fill={cor.primaria} />
+      <Circle cx={180} cy={chao - 0.0063 * 80 * 80} r={6} fill={cor.primaria} />
       <Circle cx={t1} cy={chao} r={6} fill={cor.tinta} />
       <Circle cx={t2} cy={chao} r={6} fill={cor.tinta} />
       <SvgText fontFamily="Inter_500Medium" x={t1} y={chao + 24} fontSize={14} fill={cor.tinta} textAnchor="middle">

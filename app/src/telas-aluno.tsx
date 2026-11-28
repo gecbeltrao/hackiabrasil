@@ -402,7 +402,7 @@ export function TelaProgresso() {
       </View>
       <Rotulo>Histórico</Rotulo>
       {superadas.map((p, i) => (
-        <Linha key={p.id} icone="check" titulo={p.nome} detalhe="Superada hoje, depois da questão da bola" semente={80 + i} />
+        <Linha key={p.id} icone="check" titulo={p.nome} detalhe="Superada hoje, depois da questão original" semente={80 + i} />
       ))}
       <Citacao {...CITACAO_FREIRE} />
     </Tela>
