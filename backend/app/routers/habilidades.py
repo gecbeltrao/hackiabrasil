@@ -20,6 +20,8 @@ async def prerequisitos(
     """Modo livre. funcao_2grau: mapa feito à mão (tabela habilidades). Conteúdo do catálogo
     (services/questoes): mapa do catálogo. Qualquer outro assunto: a IA gera na hora."""
     assunto = assunto.strip()
+    if not assunto:
+        raise HTTPException(422, "Informe o assunto.")
     if assunto == MAPA_FEITO_A_MAO:
         linhas = await run_in_threadpool(repo.mapa_habilidades, assunto)
         return [Habilidade(**linha) for linha in linhas]

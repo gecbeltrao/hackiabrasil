@@ -64,7 +64,7 @@ class Repo:
 
     def modelo_da_habilidade(self, habilidade_id: str) -> dict | None:
         return self._um(
-            "select a, b, c, contexto_base from modelos where habilidade_id = %s order by id limit 1",
+            "select a, b, c, contexto_base from modelos where habilidade_id = %s order by criado_em desc, id limit 1",
             (habilidade_id,),
         )
 
@@ -148,11 +148,11 @@ class Repo:
         )
 
     def criar_modelo(self, modelo: dict) -> str:
-        """Mesmo (habilidade, a, b, c) já salvo: atualiza o contexto e devolve o mesmo id."""
+        """Mesmo (habilidade, a, b, c) já salvo: atualiza o contexto, volta a ser o mais recente e devolve o mesmo id."""
         linha = self._um(
             """
             insert into modelos (habilidade_id, a, b, c, contexto_base) values (%s, %s, %s, %s, %s)
-            on conflict (habilidade_id, a, b, c) do update set contexto_base = excluded.contexto_base
+            on conflict (habilidade_id, a, b, c) do update set contexto_base = excluded.contexto_base, criado_em = now()
             returning id::text as id
             """,
             (modelo["habilidade_id"], modelo["a"], modelo["b"], modelo["c"], modelo["contexto_base"]),

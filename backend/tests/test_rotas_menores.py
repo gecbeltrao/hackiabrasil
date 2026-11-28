@@ -53,6 +53,13 @@ def test_prerequisitos_sem_assunto_422():
     assert client.get("/prerequisitos").status_code == 422
 
 
+def test_prerequisitos_assunto_so_com_espacos_422(monkeypatch):
+    async def nao_chamar(assunto):
+        raise AssertionError("assunto vazio não vai para a IA")
+    monkeypatch.setattr(ia, "gerar_prerequisitos", nao_chamar)
+    assert client.get("/prerequisitos", params={"assunto": "   "}).status_code == 422
+
+
 @pytest.mark.parametrize("data", [
     None,
     {"habilidades": []},

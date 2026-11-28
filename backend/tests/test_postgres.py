@@ -9,9 +9,10 @@ import os
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg.rows import dict_row
 
 from app import config
-from app.db import get_repo
+from app.db import Repo, get_repo
 from main import app
 
 URL = os.getenv("TEST_DATABASE_URL")
@@ -83,6 +84,26 @@ def test_modelo_salvo_e_reenviado_mantem_id(banco_real):
     finally:
         with psycopg.connect(URL) as conn:
             conn.execute("delete from modelos where habilidade_id = 'funcao_2grau' and a = 1 and b = -7 and c = 12")
+
+
+def test_questao_usa_o_modelo_salvo_mais_recente(banco_real):
+    def modelo_atual():
+        with psycopg.connect(URL, row_factory=dict_row) as conn:
+            return Repo(conn).modelo_da_habilidade("funcao_2grau")
+
+    corpos = [
+        {"habilidade_id": "funcao_2grau", "a": 1, "b": -7, "c": 12, "contexto_base": "primeiro"},
+        {"habilidade_id": "funcao_2grau", "a": 2, "b": -3, "c": 1, "contexto_base": "segundo"},
+    ]
+    try:
+        for corpo in corpos:
+            assert client.post("/modelos", json=corpo).status_code == 200
+            assert modelo_atual() == {k: corpo[k] for k in ("a", "b", "c", "contexto_base")}
+        assert client.post("/modelos", json=corpos[0]).status_code == 200
+        assert modelo_atual()["contexto_base"] == "primeiro"
+    finally:
+        with psycopg.connect(URL) as conn:
+            conn.execute("delete from modelos where habilidade_id = 'funcao_2grau' and (a, b, c) in ((1, -7, 12), (2, -3, 1))")
 
 
 def test_detalhe_do_aluno_no_banco(banco_real):

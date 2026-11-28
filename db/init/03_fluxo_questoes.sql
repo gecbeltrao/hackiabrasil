@@ -10,8 +10,11 @@ create table if not exists modelos (
   b integer not null,
   c integer not null,
   contexto_base text,
+  criado_em timestamptz not null default now(),
   unique (habilidade_id, a, b, c)
 );
+
+alter table modelos add column if not exists criado_em timestamptz not null default now();
 
 insert into modelos (habilidade_id, a, b, c)
 values ('funcao_2grau', 1, -5, 6)
