@@ -16,11 +16,17 @@ const INTERVALO_CONSULTA = 3000;
 
 async function reduzir(asset: ImagePicker.ImagePickerAsset) {
   if (!asset.width || asset.width <= LARGURA_MAX) return asset.uri;
-  const ctx = ImageManipulator.manipulate(asset.uri);
-  ctx.resize({ width: LARGURA_MAX });
-  const img = await ctx.renderAsync();
-  const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.7 });
-  return out.uri;
+  try {
+    const ctx = ImageManipulator.manipulate(asset.uri);
+    ctx.resize({ width: LARGURA_MAX });
+    const img = await ctx.renderAsync();
+    const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.7 });
+    return out.uri;
+  } catch (e) {
+    // Se reduzir falhar no aparelho, manda a original (a API aceita até 8 MB).
+    console.warn('Não consegui reduzir a foto; enviando a original', e);
+    return asset.uri;
+  }
 }
 
 export function FotoResolucao({
@@ -73,8 +79,10 @@ export function FotoResolucao({
       const a = await apiFoto.enviarFoto({ aluno_id: alunoId, questao_id: questaoId, uri });
       setAnalise(a);
       onAnalise?.(a.analise_id);
-    } catch {
-      setAviso('Não deu para enviar a foto. Confira a conexão e tente de novo.');
+    } catch (e) {
+      console.warn('Falha ao enviar a foto', e);
+      const detalhe = e instanceof Error ? e.message : String(e);
+      setAviso(`Não deu para enviar a foto. Confira a conexão e tente de novo. (${detalhe})`);
     } finally {
       setEnviando(false);
     }
