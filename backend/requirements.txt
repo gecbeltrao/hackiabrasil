@@ -4,4 +4,3 @@ pydantic
 sympy
 httpx
 python-dotenv
-supabase
