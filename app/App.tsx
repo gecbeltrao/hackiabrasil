@@ -14,15 +14,22 @@ import {
   TelaSuperada,
   TelaTurma,
 } from './src/telas';
-import { Carregando } from './src/ui';
+import { temaDe } from './src/temas';
+import { BotaoPrimario, Carregando, Corpo, Tela, Titulo } from './src/ui';
+import { salvarSessao } from './src/sessao';
+import { TelaAssunto, TelaModo, TelaPartida } from './src/telas-aluno';
 
 // Fluxo da demo (sem biblioteca de navegação: um estado diz qual tela está aberta).
-// identificacao → interesses → turma → questao ─┬─ acertou → retorno
+// identificacao → interesses → modo ─┬─ turma → partida ─┐
+//                                     └─ assunto (livre) ─┴→ questao ─┬─ acertou → retorno
 //                                               └─ errou → diagnostico → explicacao → reforco → superada → questao
 type Etapa =
   | 'identificacao'
   | 'interesses'
+  | 'modo'
+  | 'assunto'
   | 'turma'
+  | 'partida'
   | 'questao'
   | 'diagnostico'
   | 'explicacao'
@@ -30,17 +37,8 @@ type Etapa =
   | 'superada'
   | 'retorno';
 
-const TEMAS: Record<string, string> = {
-  futebol: 'Futebol',
-  musica: 'Música',
-  games: 'Videogames',
-  skate: 'Skate',
-  cinema: 'Cinema',
-  tecnologia: 'Tecnologia',
-  arte: 'Arte',
-};
 
-export default function App() {
+export default function App({ onConcluir }: { onConcluir?: () => void } = {}) {
   const [fontes] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Kalam_400Regular, Kalam_700Bold });
 
   const [etapa, setEtapa] = useState<Etapa>('identificacao');
@@ -56,7 +54,7 @@ export default function App() {
   const [resultado, setResultado] = useState<{ alternativa: string; res: ResponderRes } | undefined>();
   const [chave, setChave] = useState(0); // força a questão a "zerar" ao voltar para ela
 
-  const tema = TEMAS[gostos[0]] ?? 'Futebol';
+  const tema = temaDe(gostos[0]);
 
   async function tentar(f: () => Promise<void>) {
     setCarregando(true);
@@ -64,6 +62,7 @@ export default function App() {
     try {
       await f();
     } catch (e) {
+      console.warn(e);
       setErro(String(e));
     } finally {
       setCarregando(false);
@@ -74,11 +73,12 @@ export default function App() {
     tentar(async () => {
       const a = await api.entrar({ codigo_turma: codigo, apelido, gostos });
       setAlunoId(a.aluno_id);
+      salvarSessao({ apelido, gostos, turma: a.turma_id });
       // modo livre ainda não tem escolha de assunto na demo: cai em função do 2º grau
       const q = await api.questao({ aluno_id: a.aluno_id, habilidade_id: a.assunto ?? 'funcao_2grau' });
       setOriginal(q);
       setResultado(undefined);
-      setEtapa('questao');
+      setEtapa(a.turma_id ? 'partida' : 'questao');
     });
 
   const responderOriginal = (alternativa: string, rascunho: string) =>
@@ -133,7 +133,13 @@ export default function App() {
   };
 
   if (!fontes) return <Carregando texto="Carregando…" />;
-  if (erro) return <Carregando texto={`Algo deu errado: ${erro}`} />;
+  if (erro)
+    return (
+      <Tela rodape={<BotaoPrimario onPress={() => setErro(null)}>Tentar de novo</BotaoPrimario>}>
+        <Titulo>Ops, algo deu errado</Titulo>
+        <Corpo>Não conseguimos falar com o servidor agora. Confira a internet e tente de novo.</Corpo>
+      </Tela>
+    );
 
   const tela = (() => {
     switch (etapa) {
@@ -154,12 +160,18 @@ export default function App() {
             onVoltar={() => setEtapa('identificacao')}
             onSalvar={(g) => {
               setGostos(g);
-              setEtapa('turma');
+              setEtapa('modo');
             }}
           />
         );
+      case 'modo':
+        return <TelaModo onVoltar={() => setEtapa('interesses')} onTurma={() => setEtapa('turma')} onLivre={() => setEtapa('assunto')} />;
+      case 'assunto':
+        return <TelaAssunto onVoltar={() => setEtapa('modo')} onComecar={() => entrar('')} carregando={carregando} />;
       case 'turma':
-        return <TelaTurma onVoltar={() => setEtapa('interesses')} onEntrar={entrar} carregando={carregando} />;
+        return <TelaTurma onVoltar={() => setEtapa('modo')} onEntrar={entrar} carregando={carregando} />;
+      case 'partida':
+        return <TelaPartida tema={tema.nome} onComecar={() => setEtapa('questao')} />;
       case 'questao':
         return (
           <TelaQuestao
@@ -210,7 +222,9 @@ export default function App() {
             res={resultado!.res}
             alternativa={resultado!.alternativa}
             apelido={apelido}
+            tema={tema}
             onFechar={() => {
+              if (onConcluir) return onConcluir();
               setApelido('');
               setGostos([]);
               setEtapa('identificacao');

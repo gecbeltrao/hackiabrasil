@@ -147,7 +147,7 @@ export function Topo({
     <View style={s.topo}>
       <View style={s.topoLado}>
         {esquerda ? (
-          <Pressable onPress={onEsquerda} hitSlop={8} accessibilityLabel={esquerda === 'close' ? 'Fechar' : 'Voltar'}>
+          <Pressable onPress={onEsquerda} hitSlop={8} accessibilityRole="button" accessibilityLabel={esquerda === 'close' ? 'Fechar' : 'Voltar'}>
             <Rabiscado style={s.topoBotao} traco={{ forma: 'circulo', fundo: cor.branco, semente: 4 }}>
               <MaterialIcons name={esquerda} size={22} color={cor.tinta} />
             </Rabiscado>
@@ -253,12 +253,14 @@ export function Cartao({
 
 export function Bolha({ icone, tamanho = 52 }: { icone: Icone; tamanho?: number }) {
   return (
-    <Rabiscado
-      style={{ width: tamanho, height: tamanho, alignItems: 'center', justifyContent: 'center' }}
-      traco={{ forma: 'circulo', fundo: cor.branco, semente: 5 }}
-    >
-      <MaterialIcons name={icone} size={tamanho * 0.48} color={cor.primaria} />
-    </Rabiscado>
+    <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Rabiscado
+        style={{ width: tamanho, height: tamanho, alignItems: 'center', justifyContent: 'center' }}
+        traco={{ forma: 'circulo', fundo: cor.branco, semente: 5 }}
+      >
+        <MaterialIcons name={icone} size={tamanho * 0.48} color={cor.primaria} />
+      </Rabiscado>
+    </View>
   );
 }
 
@@ -297,14 +299,25 @@ export function BotaoPrimario({
 }) {
   const off = desabilitado || carregando;
   return (
-    <Pressable onPress={onPress} disabled={off} style={off && { opacity: 0.45 }}>
-      <Rabiscado style={s.botao} traco={{ fundo: cor.primaria, contorno: cor.tinta, espessura: 2, semente: 8 }}>
+    <Pressable onPress={onPress} disabled={off} accessibilityRole="button" accessibilityState={{ disabled: !!off, busy: !!carregando }}>
+      <Rabiscado
+        style={s.botao}
+        traco={
+          desabilitado && !carregando
+            ? { fundo: cor.cinza, contorno: cor.borda, espessura: 2, semente: 8 }
+            : { fundo: cor.primaria, contorno: cor.tinta, espessura: 2, semente: 8 }
+        }
+      >
         {carregando ? (
           <ActivityIndicator color={cor.branco} />
         ) : (
           <>
-            <Text style={s.botaoTexto}>{children}</Text>
-            {seta ? <MaterialIcons name="arrow-forward" size={22} color={cor.branco} /> : null}
+            <Text style={[s.botaoTexto, desabilitado && { color: cor.texto2 }]}>{children}</Text>
+            {seta ? (
+              <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <MaterialIcons name="arrow-forward" size={22} color={desabilitado ? cor.texto2 : cor.branco} />
+              </View>
+            ) : null}
           </>
         )}
       </Rabiscado>
@@ -314,7 +327,7 @@ export function BotaoPrimario({
 
 export function BotaoTexto({ children, onPress, azul }: { children: ReactNode; onPress: () => void; azul?: boolean }) {
   return (
-    <Pressable onPress={onPress} style={s.botaoTextoCaixa}>
+    <Pressable onPress={onPress} style={s.botaoTextoCaixa} accessibilityRole="button">
       <Text style={[s.botaoTextoTexto, azul && { color: cor.primaria, textDecorationLine: 'underline' }]}>{children}</Text>
     </Pressable>
   );
@@ -338,7 +351,7 @@ export function Alternativa({
   const traco =
     estado === 'errada' ? cor.erro : estado === 'certa' ? cor.certo : selecionada ? cor.primaria : cor.tinta;
   return (
-    <Pressable onPress={onPress}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: selecionada }}>
       <Rabiscado
         style={s.alt}
         traco={{
@@ -388,7 +401,7 @@ export function Chip({
   onPress: () => void;
 }) {
   return (
-    <Pressable onPress={onPress}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: ativo }}>
       <Rabiscado
         style={s.chip}
         traco={{
