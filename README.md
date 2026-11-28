@@ -6,7 +6,8 @@ revisa a base com os gostos dele e avisa o professor sobre a turma.
 ```
 app/       Expo (React Native + TypeScript), Expo Router em app/src/app
 backend/   FastAPI
-docs/      Design system (DESIGN.md)
+docs/      Identidade visual (DESIGN.md)
+CONTRATO.md  Rotas e formatos combinados entre app e backend
 ```
 
 ## Rodar o app
@@ -28,7 +29,17 @@ Se o celular não conectar pela rede (Wi-Fi com isolamento de clientes, hotspot
 só IPv6), use o túnel: `npm run start:tunnel`. O Expo Go precisa estar logado
 na mesma conta do `npx expo login`.
 
-Rotas úteis: `/` entrada · `/aluno` · `/professor` · `/componentes` (catálogo de UI).
+Telas (rotas):
+
+| Rota | Tela |
+|---|---|
+| `/` · `/perfil` | Boas-vindas · escolha aluno/professora |
+| `/aluno` | Fluxo da demo: identificação → interesses → modo → turma ou assunto → ponto de partida → questão → diagnóstico → explicação → reforço → superada → volta |
+| `/aluno/inicio` · `trilha` · `atividades` · `progresso` | Abas do aluno |
+| `/aluno/assunto` · `notificacoes` · `configuracoes` | Modo livre (pré-requisitos), avisos, preferências |
+| `/professor` · `turma` · `alerta` · `diagnostico` | Turmas, painel da turma, alerta da IA, diagnóstico por pré-requisito |
+| `/professor/alunos` · `aluno/[id]` | Lista e detalhe do aluno |
+| `/professor/nova-turma` · `atividade` | Criar turma, anexar modelo de questão |
 
 Verificações antes de subir código:
 
@@ -56,7 +67,10 @@ Teste: http://localhost:8000/health · documentação: http://localhost:8000/doc
 
 ## Onde fica cada coisa no app
 
-- `src/theme/tokens.ts`: cores, tipografia e espaçamentos (ver `docs/DESIGN.md`)
-- `src/components/ui/`: componentes base (Card, Button, AnswerOption, Tag...)
-- `src/data/demo.ts`: dados fictícios da demo, fonte única (contagens derivadas)
-- `src/app/`: telas (cada arquivo é uma rota)
+- `App.tsx` + `src/telas.tsx`: fluxo da questão da Ana (montado na rota `/aluno`)
+- `src/api.ts`: cliente da API com mock do roteiro (`USE_MOCK`)
+- `src/theme.ts`, `src/ui.tsx`, `src/desenhos.tsx`: identidade de caderno (ver `docs/DESIGN.md`)
+- `src/ui-extra.tsx`: peças extras na mesma identidade (abas, linhas de lista, status)
+- `src/telas-aluno.tsx`, `src/telas-professor.tsx`: demais telas
+- `src/data/demo.ts`: dados fictícios das telas fora do fluxo (contagens derivadas)
+- `src/app/`: rotas (cada arquivo é uma tela)
