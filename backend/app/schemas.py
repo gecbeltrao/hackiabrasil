@@ -10,6 +10,10 @@ Lacuna = Literal["sinal_menos_b", "delta_sinal", "divide_so_raiz"]
 
 StatusAluno = Literal["domina", "aprendendo", "travado"]
 
+# Catálogo da tela Interesses do app (INTERESSES em app/src/telas.tsx); o app deixa escolher até 3.
+Gosto = Literal["futebol", "musica", "games", "skate", "cinema", "tecnologia", "arte"]
+MAX_GOSTOS = 3
+
 
 # --- 1. POST /entrar ---------------------------------------------------------
 
@@ -18,7 +22,7 @@ class EntrarIn(BaseModel):
 
     codigo_turma: str = Field("", description="Vazio = modo livre (sem turma).")
     apelido: str = Field(min_length=1, max_length=40)
-    gostos: list[str] = Field(default_factory=list)
+    gostos: list[Gosto] = Field(default_factory=list, max_length=MAX_GOSTOS)
 
 
 class EntrarOut(BaseModel):
