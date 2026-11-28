@@ -125,8 +125,15 @@ const num = (n: number) => {
   const t = Number.isInteger(n) ? String(Math.abs(n)) : String(Math.abs(Math.round(n * 100) / 100)).replace('.', ',');
   return n < 0 ? `−${t}` : t;
 };
-// Raiz: exata com até 2 casas; dízima ganha ≈ (10/3 → ≈ 3,33).
-const raizTexto = (n: number) => (Math.abs(n * 100 - Math.round(n * 100)) < 1e-9 ? num(n) : `≈ ${num(n)}`);
+// Raiz p/q: inteiro, decimal exato com até 2 casas (0,5) ou fração irredutível (10/3, −1/250).
+const mdc = (x: number, y: number): number => (y ? mdc(y, x % y) : Math.abs(x));
+const raizTexto = (p: number, q: number) => {
+  const g = mdc(p, q) || 1;
+  const [n, d] = q / g < 0 ? [-p / g, -q / g] : [p / g, q / g];
+  if (d === 1) return num(n);
+  if (Number.isInteger((n / d) * 100) && Math.abs(n / d) >= 0.01) return num(n / d);
+  return `${num(n)}/${d}`;
+};
 const comSinal = (n: number) => (n < 0 ? num(n) : `+${num(n)}`);
 const entreParenteses = (n: number) => (n < 0 ? `(${num(n)})` : num(n));
 
@@ -179,9 +186,9 @@ export function montarRoteiro(lacuna: Lacuna, expressao?: string): Roteiro | nul
   const cima = `${num(-b)} ± ${rq}`;
   let raizes = '';
   if (exata) {
-    const r1 = (-b + raiz) / den;
-    const r2 = (-b - raiz) / den;
-    raizes = r1 === r2 ? raizTexto(r1) : `${raizTexto(r1)} ou ${raizTexto(r2)}`;
+    const r1 = raizTexto(-b + raiz, den);
+    const r2 = raizTexto(-b - raiz, den);
+    raizes = raiz === 0 ? r1 : `${r1} ou ${r2}`;
   }
   const d = entreParenteses(den); // a < 0 → "/(−2)"
   const solucao = `(${cima}) / ${d}`;
@@ -205,7 +212,7 @@ export function montarRoteiro(lacuna: Lacuna, expressao?: string): Roteiro | nul
   if (lacuna === 'delta_sinal') {
     if (c === 0) return null;
     const m = -4 * a * c;
-    const regra = `−4·${entreParenteses(a)}·${entreParenteses(c)} = ${num(m)}`;
+    const regra = `−4·${entreParenteses(a)}·${entreParenteses(c)} = ${comSinal(m)}`;
     return {
       topo: 'Δ = b² − 4·a·c',
       rotulo: '−4ac =',
@@ -214,12 +221,12 @@ export function montarRoteiro(lacuna: Lacuna, expressao?: string): Roteiro | nul
       seta: a * c > 0 ? '− com + dá −' : '− com − dá +',
       certo: comSinal(m),
       regra,
-      final: `Δ = ${b * b} ${m < 0 ? '−' : '+'} ${Math.abs(m)} = ${num(delta)}`,
+      final: b === 0 ? `Δ = 0² ${m < 0 ? "−" : "+"} ${Math.abs(m)} = ${num(delta)}` : `Δ = ${b * b} ${m < 0 ? '−' : '+'} ${Math.abs(m)} = ${num(delta)}`,
       resumo: `Você escreveu −4ac = ${comSinal(-m)}, mas ${regra}. Conta certa: Δ = ${num(delta)}.`,
     };
   }
   // divide_so_raiz: com b = 0, "0 ± r/2" já é a resposta certa e não há erro a mostrar
-  if (b === 0) return null;
+  if (b === 0 || delta === 0) return null; // Δ = 0: não há ± para dividir
   return {
     topo: `${v} = (−b ± √Δ) / 2a`,
     rotulo: `${v} =`,
