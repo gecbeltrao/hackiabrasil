@@ -359,7 +359,7 @@ function Cabeca({ icone, n, titulo }: { icone: Icone; n: number; titulo: string 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
       <Bolha icone={icone} tamanho={48} />
-      <View>
+      <View style={{ flex: 1 }}>
         <Rotulo>Card {n}</Rotulo>
         <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 19, color: cor.texto }}>{titulo}</Text>
       </View>
