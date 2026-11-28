@@ -6,15 +6,15 @@ import { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg from 'react-native-svg';
 
-import type { Status } from './data/demo';
+import type { Status } from './api';
 import { gerador, Rabisco } from './desenhos';
 import { cor, fonte } from './theme';
-import { Bolha, Icone, Rabiscado } from './ui';
+import { Bolha, BotaoPrimario, Carregando, Corpo, Icone, Rabiscado, Tela, Titulo } from './ui';
 
 // ---------- Etiqueta de status (dominado / aprendendo / lacuna) ----------
 
 const STATUS: Record<Status, { texto: string; cor: string; fundo: string }> = {
-  dominado: { texto: 'Dominado', cor: cor.certo, fundo: '#e3f4e8' },
+  domina: { texto: 'Dominado', cor: cor.certo, fundo: '#e3f4e8' },
   aprendendo: { texto: 'Aprendendo', cor: cor.primaria, fundo: cor.destaque },
   travado: { texto: 'Lacuna', cor: cor.erro, fundo: cor.erroFundo },
 };
@@ -205,4 +205,19 @@ export function Opcao({
       </Rabiscado>
     </Pressable>
   );
+}
+
+// ---------- Estado de carregamento / erro de uma tela que lê a API ----------
+
+/** Devolve a tela de espera ou de erro; null quando os dados chegaram. */
+export function EsperaApi({ carregando, erro, onTentar }: { carregando: boolean; erro: string | null; onTentar: () => void }) {
+  if (erro)
+    return (
+      <Tela rodape={<BotaoPrimario onPress={onTentar}>Tentar de novo</BotaoPrimario>}>
+        <Titulo>Ops, algo deu errado</Titulo>
+        <Corpo>{erro}</Corpo>
+      </Tela>
+    );
+  if (carregando) return <Carregando texto="Carregando…" />;
+  return null;
 }

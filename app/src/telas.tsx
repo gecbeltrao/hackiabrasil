@@ -1,7 +1,7 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Questao, ResponderRes } from './api';
+import { exibirExpressao, Questao, ResponderRes } from './api';
 import { Parabola, RetaInversao } from './desenhos';
 import { FotoResolucao } from './foto';
 import { Tema, TEMAS } from './temas';
@@ -243,7 +243,7 @@ export function TelaQuestao({
       <Topo
         esquerda="close"
         onEsquerda={onFechar}
-        centro={reforco ? <Etiqueta tom="branco">● Reforço rápido · 1 min</Etiqueta> : 'Função do 2º grau'}
+        centro={reforco ? <Etiqueta tom="branco">● Reforço rápido · 1 min</Etiqueta> : (questao.titulo ?? 'Questão')}
       />
       <Progresso valor={reforco ? 0.55 : 0.2} />
       {reforco ? null : <Sobretitulo>Personalizada · {tema.nome}</Sobretitulo>}
@@ -259,19 +259,21 @@ export function TelaQuestao({
         {reforco ? (
           <>
             <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 22, color: cor.texto }}>{questao.enunciado}</Text>
-            <Caixinha>
-              <Mono grande>{questao.expressao}</Mono>
-            </Caixinha>
+            {questao.expressao ? (
+              <Caixinha>
+                <Mono grande>{exibirExpressao(questao)}</Mono>
+              </Caixinha>
+            ) : null}
           </>
         ) : (
           <>
-            <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 24, color: cor.texto }}>{questao.expressao}</Text>
+            <Text style={{ fontFamily: fonte.tituloMedio, fontSize: 24, color: cor.texto }}>{exibirExpressao(questao)}</Text>
             <Corpo>{questao.enunciado}</Corpo>
           </>
         )}
       </Cartao>
 
-      {!reforco || questao.habilidade_id === 'regra_sinais' ? (
+      {(!reforco && questao.habilidade_id === 'funcao_2grau') || (reforco && questao.habilidade_id === 'regra_sinais') ? (
         <Cartao tom="suave" style={{ alignItems: 'center' }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch' }}>
             <Text style={{ fontFamily: fonte.texto, color: cor.texto2 }}>
@@ -509,7 +511,7 @@ export function TelaRetorno({
       <Progresso valor={1} />
       <Sobretitulo>Personalizada · {tema.nome}</Sobretitulo>
       <Titulo>{questao.titulo ?? 'Questão'}</Titulo>
-      <Text style={{ fontFamily: fonte.texto, fontSize: 16, color: cor.texto2, marginTop: -12 }}>{questao.expressao}</Text>
+      <Text style={{ fontFamily: fonte.texto, fontSize: 16, color: cor.texto2, marginTop: -12 }}>{exibirExpressao(questao)}</Text>
       <Cartao tom="destaque" style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
         <Bolha icone="check" tamanho={60} />
         <View style={{ flex: 1 }}>
