@@ -28,6 +28,7 @@ import {
   Titulo,
   Topo,
 } from './ui';
+import { LogoLacuna } from './desenhos';
 import { TEMAS } from './temas';
 import { Abas, ABAS_ALUNO, BotaoIcone, Citacao, EsperaApi, EtiquetaStatus, Linha, Numero, Opcao, TituloCartao } from './ui-extra';
 import { useApi } from './usar-api';
@@ -51,7 +52,9 @@ export function TelaBoasVindas() {
   return (
     <Tela rodape={<BotaoPrimario seta onPress={() => router.push('/perfil')}>Começar agora</BotaoPrimario>}>
       <View style={{ alignItems: 'center', gap: 14, marginTop: 16 }}>
-        <Bolha icone="explore" tamanho={88} />
+        <View accessible accessibilityRole="image" accessibilityLabel="lacuna.AI">
+          <LogoLacuna largura={300} />
+        </View>
         <Etiqueta tom="cinza">● Ensino investigativo</Etiqueta>
       </View>
       <Titulo>Aprenda no seu ritmo, a partir do que você ama.</Titulo>
