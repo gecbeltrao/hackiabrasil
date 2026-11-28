@@ -143,6 +143,19 @@ def agendar_preparo(aluno_id: str, gostos: list[str], habilidade_id: str, *, con
     _tasks[key] = loop.create_task(executar())
 
 
+async def aguardar_preparo(aluno_id: str, habilidade_id: str, timeout: float) -> None:
+    """Espera (até `timeout` s) a geração já agendada para este aluno/habilidade.
+    Não cancela a tarefa se o tempo acabar: ela segue e fica no cache para a próxima vez."""
+    perfil = _perfis.get((aluno_id, habilidade_id))
+    tarefa = _tasks.get(perfil[1]) if perfil else None
+    if tarefa is None or timeout <= 0:
+        return
+    try:
+        await asyncio.wait_for(asyncio.shield(tarefa), timeout)
+    except (asyncio.TimeoutError, Exception):
+        pass
+
+
 def obter_preparado(
     aluno_id: str, habilidade_id: str, tipo: str, *,
     contexto_base: str | None = None, expressao: str | None = None,
