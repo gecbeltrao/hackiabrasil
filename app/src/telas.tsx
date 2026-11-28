@@ -39,7 +39,7 @@ export function TelaIdentificacao({
   const ok = apelido.trim().length > 0;
   return (
     <Tela rodape={<BotaoPrimario seta desabilitado={!ok} onPress={() => onContinuar(apelido.trim())}>Continuar</BotaoPrimario>}>
-      <Progresso valor={1} passos={3} />
+      <Progresso valor={1} passos={4} />
       <Etiqueta tom="cinza">● Personalização</Etiqueta>
       <Titulo>Quem é você?</Titulo>
       <Subtitulo>Como você quer ser chamado nas atividades?</Subtitulo>
@@ -90,7 +90,7 @@ export function TelaInteresses({
       }
     >
       <Topo esquerda="arrow-back" onEsquerda={onVoltar} />
-      <Progresso valor={2} passos={3} />
+      <Progresso valor={2} passos={4} />
       <Titulo>O que você curte no seu dia a dia?</Titulo>
       <Subtitulo>A IA usa seus temas favoritos para criar questões e explicações que fazem sentido para você.</Subtitulo>
       <Cartao tom="destaque">
@@ -150,7 +150,7 @@ export function TelaTurma({
       }
     >
       <Topo esquerda="arrow-back" onEsquerda={onVoltar} />
-      <Progresso valor={3} passos={3} />
+      <Progresso valor={4} passos={4} />
       <Etiqueta tom="cinza">Entrar na turma</Etiqueta>
       <Titulo>Código da turma</Titulo>
       <Subtitulo>Digite o código fornecido pela sua professora de matemática.</Subtitulo>
