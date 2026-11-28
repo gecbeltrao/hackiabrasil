@@ -1,8 +1,8 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { AccessibilityInfo, Pressable, Text, View } from 'react-native';
 import { Lacuna, Questao, ResponderRes } from './api';
-import { Parabola, QuadroErro, RetaInversao } from './desenhos';
+import { Parabola, QuadroErro, RetaInversao, ROTEIROS } from './desenhos';
 import { FotoResolucao } from './foto';
 import { Tema, TEMAS } from './temas';
 import { cor, fonte } from './theme';
@@ -420,20 +420,39 @@ export function TelaExplicacao({
 const ETAPAS_QUADRO = 4;
 function QuadroAnimado({ lacuna }: { lacuna: Lacuna }) {
   const [etapa, setEtapa] = useState(0);
+  const [largura, setLargura] = useState(0);
+  // Quem pediu menos movimento vê o quadro já pronto.
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduzir) => reduzir && setEtapa(ETAPAS_QUADRO))
+      .catch(() => {});
+  }, []);
   useEffect(() => {
     if (etapa >= ETAPAS_QUADRO) return;
     const t = setTimeout(() => setEtapa((e) => e + 1), etapa === 0 ? 400 : 1100);
     return () => clearTimeout(t);
   }, [etapa]);
   return (
-    <View style={{ alignItems: 'center', gap: 4 }}>
-      <QuadroErro lacuna={lacuna} etapa={etapa} largura={300} />
+    <View
+      style={{ width: '100%', alignItems: 'center', gap: 4 }}
+      onLayout={(e) => setLargura(Math.min(300, e.nativeEvent.layout.width))}
+    >
+      <View accessible accessibilityRole="image" accessibilityLabel={ROTEIROS[lacuna].resumo}>
+        <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {largura > 0 ? <QuadroErro lacuna={lacuna} etapa={etapa} largura={largura} /> : null}
+        </View>
+      </View>
       {etapa >= ETAPAS_QUADRO ? (
-        <Pressable onPress={() => setEtapa(0)} accessibilityRole="button" hitSlop={8}>
+        <Pressable
+          onPress={() => setEtapa(0)}
+          accessibilityRole="button"
+          accessibilityLabel="Ver a explicação animada de novo"
+          hitSlop={8}
+        >
           <Text style={{ fontFamily: fonte.textoForte, fontSize: 13, color: cor.primaria }}>↻ ver de novo</Text>
         </Pressable>
       ) : (
-        <Text style={{ fontFamily: fonte.texto, fontSize: 13, color: cor.texto2 }}> </Text>
+        <View style={{ height: 18 }} />
       )}
     </View>
   );

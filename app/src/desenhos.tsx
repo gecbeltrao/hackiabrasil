@@ -1,6 +1,7 @@
 // Desenhos "à mão" com rough.js (só o gerador, sem DOM) + react-native-svg.
 import rough from 'roughjs';
 import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
+import type { Lacuna } from './api';
 import { cor } from './theme';
 
 export const gerador = rough.generator();
@@ -105,7 +106,6 @@ export function RetaInversao({ n = 8, largura = 360 }: { n?: number; largura?: n
 // Quadro da explicação: aparece em etapas, como alguém explicando no quadro.
 // 1) o que vale e o que o aluno escreveu · 2) risca o errado · 3) seta até o certo
 // 4) a conta certa grifada. Um roteiro por lacuna; a IA não desenha nada.
-type Lacuna = 'sinal_menos_b' | 'delta_sinal' | 'divide_so_raiz';
 
 interface Roteiro {
   topo: string; // linha de cima: o que se sabe
@@ -118,67 +118,65 @@ interface Roteiro {
   final: string; // a conta certa, grifada
   certo?: string; // valor certo à direita (sinal e Δ)
   fracao?: { cima: string; baixo: string }; // fração à direita (divisão)
+  resumo: string; // o quadro em texto, para leitor de tela
 }
 
-const s = (x: number) => (x < 0 ? `−${-x}` : `${x}`);
-const comSinal = (x: number) => (x < 0 ? `−${-x}` : `+${x}`);
-
-function roteiro(lacuna: Lacuna, b: number): Roteiro {
-  const mb = -b;
-  if (lacuna === 'delta_sinal')
-    return {
-      topo: 'Δ = b² − 4·a·c',
-      rotulo: '−4ac =',
-      rotuloX: 150,
-      errado: '+24',
-      erradoLarg: 50,
-      seta: 'menos vezes mais',
-      certo: '−24',
-      regra: '−4·1·6 = −24',
-      final: `Δ = ${b * b} − 24 = ${b * b - 24}`,
-    };
-  if (lacuna === 'divide_so_raiz')
-    return {
-      topo: 't = (−b ± √Δ) / 2a',
-      rotulo: 't =',
-      rotuloX: 78,
-      errado: `${mb} ± 1/2`,
-      erradoLarg: 104,
-      seta: 'o 2 divide tudo',
-      fracao: { cima: `${mb} ± 1`, baixo: '2' },
-      regra: `(${mb} + 1)/2   e   (${mb} − 1)/2`,
-      final: `t = (${mb} ± 1) / 2 → 3 ou 2`,
-    };
-  return {
-    topo: `b = ${s(b)}`,
+// Roteiros da questão-exemplo t² − 5t + 6 = 0 (a = 1, b = −5, c = 6).
+// Record garante, na compilação, um roteiro para cada lacuna nova.
+export const ROTEIROS: Record<Lacuna, Roteiro> = {
+  delta_sinal: {
+    topo: 'Δ = b² − 4·a·c',
+    rotulo: '−4ac =',
+    rotuloX: 150,
+    errado: '+24',
+    erradoLarg: 50,
+    seta: '− com + dá −',
+    certo: '−24',
+    regra: '−4·1·6 = −24',
+    final: 'Δ = 25 − 24 = 1',
+    resumo: 'Você escreveu −4ac = +24, mas menos vezes mais dá menos: −4·1·6 = −24. Conta certa: Δ = 25 − 24 = 1.',
+  },
+  sinal_menos_b: {
+    topo: 'b = −5',
     rotulo: '−b =',
     rotuloX: 176,
-    errado: s(b),
+    errado: '−5',
     erradoLarg: 46,
     seta: 'oposto',
-    certo: comSinal(mb),
-    regra: `−(${s(b)}) = ${comSinal(mb)}`,
-    final: `t = (${mb} ± 1) / 2 → 3 ou 2`,
-  };
-}
+    certo: '+5',
+    regra: '−(−5) = +5',
+    final: 't = (5 ± 1) / 2 → 3 ou 2',
+    resumo: 'Você escreveu −b = −5, mas o oposto de −5 é +5. Conta certa: t = (5 ± 1) / 2, que dá 3 ou 2.',
+  },
+  divide_so_raiz: {
+    topo: 't = (−b ± √Δ) / 2a',
+    rotulo: 't =',
+    rotuloX: 78,
+    errado: '5 ± 1/2',
+    erradoLarg: 104,
+    seta: 'o 2 divide tudo',
+    fracao: { cima: '5 ± 1', baixo: '2' },
+    regra: '(5 + 1)/2   e   (5 − 1)/2',
+    final: 't = (5 ± 1) / 2 → 3 ou 2',
+    resumo: 'Você escreveu 5 ± 1/2, dividindo só a raiz. O 2 divide o numerador inteiro: t = (5 ± 1) / 2, que dá 3 ou 2.',
+  },
+};
 
 export function QuadroErro({
   lacuna,
   etapa,
-  b = -5,
   largura = 360,
 }: {
   lacuna: Lacuna;
   etapa: number;
-  b?: number;
   largura?: number;
 }) {
   const W = 360;
   const H = 250;
-  const r = roteiro(lacuna, b);
+  const r = ROTEIROS[lacuna];
   const x0 = r.rotuloX + 14; // início do errado
   const x1 = x0 + r.erradoLarg; // fim do errado
-  const alvo = 300; // centro do certo / da fração
+  const alvo = 292; // centro do certo / da fração
   const formas = [
     // 2: risco vermelho em cima do que o aluno escreveu
     etapa >= 2 && gerador.line(x0 - 4, 100, x1 + 4, 90, { stroke: cor.erro, strokeWidth: 2.5, roughness: 1, seed: 11 }),
