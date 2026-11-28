@@ -1,0 +1,68 @@
+# Demo completa: banco (Postgres) + API (FastAPI) + site (Expo web).
+#   docker compose up --build        # tudo
+#   docker compose up -d db          # só o banco, para rodar a API/app fora do Docker
+# Na primeira subida (volume vazio) o db roda db/init/*.sql: schema + turma da demo (MAT10A).
+# Para recriar do zero: docker compose down -v && docker compose up -d db
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: hackia
+      POSTGRES_PASSWORD: hackia
+      POSTGRES_DB: hackiabrasil
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hackia -d hackiabrasil"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "${API_PORT:-8000}:8000"
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      APP_MODULE: ${APP_MODULE:-main:app}
+      # Dentro do Docker o banco é o serviço "db", não localhost.
+      DATABASE_URL: postgresql://hackia:hackia@db:5432/hackiabrasil
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+      args:
+        EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-http://localhost:8000}
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  dados:

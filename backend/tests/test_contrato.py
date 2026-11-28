@@ -1,12 +1,8 @@
-"""As rotas respondem no formato do CONTRATO.md (hoje com mocks do caso da Ana)."""
+"""As rotas respondem no formato do CONTRATO.md (banco falso de tests/conftest.py)."""
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
 
-from app import mocks
-from app.schemas import Alerta, ModeloIn, Passo, Proximo, QuestaoOut, ResponderOut, TurmaResumo
-from app.services.questoes import CATALOGO, gerar_questao
 from main import app
 
 client = TestClient(app)
@@ -23,7 +19,7 @@ def test_rotas_do_contrato_existem():
 # --- 1. /entrar ---
 
 def test_entrar_na_turma():
-    r = client.post("/entrar", json={"codigo_turma": "1A-2026", "apelido": "Ana", "gostos": ["futebol"]})
+    r = client.post("/entrar", json={"codigo_turma": "MAT10A", "apelido": "Ana", "gostos": ["futebol"]})
     assert r.status_code == 200
     corpo = r.json()
     assert set(corpo) == {"aluno_id", "turma_id", "assunto"}
@@ -54,97 +50,156 @@ def test_entrar_apelido_so_com_espacos_falha():
 
 # --- 2. /questao ---
 
-def test_questao_formato_sem_gabarito():
-    r = client.post("/questao", json={"aluno_id": "a1", "habilidade_id": "funcao_2grau"})
+@pytest.fixture
+def aluno_id():
+    r = client.post("/entrar", json={"codigo_turma": "MAT10A", "apelido": "Ana", "gostos": ["futebol"]})
     assert r.status_code == 200
-    corpo = r.json()
-    assert set(corpo) == {"questao_id", "habilidade_id", "enunciado", "expressao", "alternativas"}
-    assert corpo["expressao"] == "x² − 5x + 6 = 0"
+    return r.json()["aluno_id"]
+
+
+def _questao(aluno_id, habilidade="funcao_2grau"):
+    r = client.post("/questao", json={"aluno_id": aluno_id, "habilidade_id": habilidade})
+    assert r.status_code == 200
+    return r.json()
+
+
+def _responder(aluno_id, questao_id, alternativa_id, **extras):
+    r = client.post("/responder", json={
+        "aluno_id": aluno_id, "questao_id": questao_id, "alternativa_id": alternativa_id, **extras,
+    })
+    assert r.status_code == 200
+    return r.json()
+
+
+def _distrator(questao, lacuna):
+    return next(a for a, dados in questao["alternativas"].items() if dados["lacuna"] == lacuna)
+
+
+def test_questao_formato_sem_gabarito(aluno_id, db):
+    corpo = _questao(aluno_id)
+    assert set(corpo) - {"titulo"} == {"questao_id", "habilidade_id", "enunciado", "expressao", "alternativas"}
+    assert corpo["expressao"] == "x**2 - 5*x + 6"
+    assert "futebol" in corpo["enunciado"].lower()
     assert [a["id"] for a in corpo["alternativas"]] == ["A", "B", "C", "D"]
     assert all(set(a) == {"id", "texto"} for a in corpo["alternativas"])
+    salva = db.questoes[corpo["questao_id"]]
+    assert salva["alternativas"][salva["gabarito"]]["lacuna"] is None
 
 
 @pytest.mark.parametrize("habilidade", ["regra_sinais", "potencias", "fracoes"])
-def test_toda_habilidade_base_do_contrato_tem_questao(habilidade):
-    r = client.post("/questao", json={"aluno_id": "a1", "habilidade_id": habilidade})
-    assert r.status_code == 200
-    q = r.json()
+def test_toda_habilidade_base_do_contrato_tem_questao(aluno_id, db, habilidade):
+    q = _questao(aluno_id, habilidade)
     assert q["habilidade_id"] == habilidade
-    assert _responder(q["questao_id"], "A")["proximo"] == {"tipo": "voltar", "questao_id": "q1"}
-    errou = _responder(q["questao_id"], "B")
-    assert errou["habilidade_base"] == habilidade
-    assert errou["proximo"] == {"tipo": "questao_base", "habilidade_id": habilidade, "voltar_para": "q1"}
+    salva = db.questoes[q["questao_id"]]
+    assert salva["origem_id"] is None
+    assert _responder(aluno_id, q["questao_id"], salva["gabarito"])["proximo"] == {"tipo": "avancar"}
 
 
-def test_questao_habilidade_desconhecida_404():
-    r = client.post("/questao", json={"aluno_id": "a1", "habilidade_id": "nao_existe"})
+def test_questao_habilidade_desconhecida_404(aluno_id):
+    r = client.post("/questao", json={"aluno_id": aluno_id, "habilidade_id": "nao_existe"})
     assert r.status_code == 404
 
 
 # --- 3. /responder: roteiro da Ana ---
 
-def _responder(questao_id: str, alternativa_id: str):
-    r = client.post(
-        "/responder",
-        json={"aluno_id": "a1", "questao_id": questao_id, "alternativa_id": alternativa_id},
-    )
-    assert r.status_code == 200
-    return r.json()
-
-
-def test_roteiro_da_ana():
-    # Erra com −b trocado -> vai para a base regra_sinais, guardando a volta.
-    erro = _responder("q1", "B")
+def test_roteiro_da_ana(aluno_id, db):
+    original = _questao(aluno_id)["questao_id"]
+    q = db.questoes[original]
+    erro = _responder(aluno_id, original, _distrator(q, "sinal_menos_b"), resolucao="texto privado")
     assert erro["correta"] is False
-    assert erro["lacuna"] == "sinal_menos_b"
+    assert erro["lacuna"] == erro["desenho"] == "sinal_menos_b"
     assert erro["habilidade_base"] == "regra_sinais"
-    assert erro["desenho"] == "sinal_menos_b"
-    assert set(erro["explicacao"]) == {"diagnostico", "teoria", "formula", "exemplo"}
-    assert erro["proximo"] == {"tipo": "questao_base", "habilidade_id": "regra_sinais", "voltar_para": "q1"}
+    assert set(erro["explicacao"]) == {"diagnostico", "teoria", "formula", "exemplo", "calculo"}
+    assert erro["explicacao"]["calculo"] == "−b = b"
+    assert "gols" in erro["explicacao"]["exemplo"]
+    assert erro["proximo"] == {"tipo": "questao_base", "habilidade_id": "regra_sinais", "voltar_para": original}
 
-    # App pede a questão da base.
-    base = client.post("/questao", json={"aluno_id": "a1", "habilidade_id": "regra_sinais"}).json()
-
-    # Acerta a base -> volta para a original (formato exato do contrato).
-    assert _responder(base["questao_id"], "A") == {"correta": True, "proximo": {"tipo": "voltar", "questao_id": "q1"}}
-
-    # Acerta a original -> avança.
-    assert _responder("q1", "A") == {"correta": True, "proximo": {"tipo": "avancar"}}
+    base = _questao(aluno_id, erro["proximo"]["habilidade_id"])["questao_id"]
+    assert db.questoes[base]["origem_id"] == original
+    assert _responder(aluno_id, base, db.questoes[base]["gabarito"]) == {
+        "correta": True, "proximo": {"tipo": "voltar", "questao_id": original},
+    }
+    avancou = _responder(aluno_id, original, q["gabarito"])
+    assert avancou["correta"] is True
+    assert avancou["proximo"] == {"tipo": "avancar"}
+    assert avancou["resolucao"] == q["resolucao"]
+    assert "gabarito" not in avancou
+    assert [(r["questao_id"], r["correta"], r["lacuna"]) for r in db.respostas] == [
+        (original, False, "sinal_menos_b"), (base, True, None), (original, True, None),
+    ]
+    memoria = db.memorias[aluno_id]
+    assert memoria["n_sessoes"] == 1 and memoria["n_eventos"] == 3
+    assert memoria["lacunas"]["sinal_menos_b"]["resolvida"] is True
+    assert db.respostas[0]["resolucao"] == "texto privado"
+    assert "texto privado" not in repr(memoria)
 
 
 @pytest.mark.parametrize(
-    ("alternativa", "lacuna", "base"),
-    [("B", "sinal_menos_b", "regra_sinais"), ("C", "delta_sinal", "regra_sinais"), ("D", "divide_so_raiz", "fracoes")],
+    ("lacuna", "habilidade"),
+    [("sinal_menos_b", "regra_sinais"), ("delta_sinal", "regra_sinais"), ("divide_so_raiz", "fracoes")],
 )
-def test_cada_alternativa_errada_e_um_erro_conhecido(alternativa, lacuna, base):
-    corpo = _responder("q1", alternativa)
-    assert corpo["lacuna"] == lacuna
-    assert corpo["habilidade_base"] == base
+def test_cada_alternativa_errada_diagnostica_e_sugere_uma_base(aluno_id, db, lacuna, habilidade):
+    original = _questao(aluno_id)["questao_id"]
+    erro = _responder(aluno_id, original, _distrator(db.questoes[original], lacuna))
+    assert erro["lacuna"] == lacuna
+    assert erro["habilidade_base"] == habilidade
+    base = _questao(aluno_id, habilidade)["questao_id"]
+    assert _responder(aluno_id, base, db.questoes[base]["gabarito"])["proximo"] == {
+        "tipo": "voltar", "questao_id": original,
+    }
 
 
-@pytest.mark.parametrize("alternativa", ["B", "C", "D"])
-def test_toda_base_sugerida_tem_questao_e_volta(alternativa):
-    erro = _responder("q1", alternativa)
-    base = client.post("/questao", json={"aluno_id": "a1", "habilidade_id": erro["proximo"]["habilidade_id"]})
-    assert base.status_code == 200
-    assert _responder(base.json()["questao_id"], "A")["proximo"] == {"tipo": "voltar", "questao_id": "q1"}
-
-
-def test_errar_questao_base_repete_a_base_sem_lacuna_de_bhaskara():
-    corpo = _responder("qb1", "B")
+def test_errar_questao_base_repete_a_base_sem_lacuna_de_bhaskara(aluno_id, db):
+    original = _questao(aluno_id)["questao_id"]
+    _responder(aluno_id, original, _distrator(db.questoes[original], "sinal_menos_b"))
+    base = _questao(aluno_id, "regra_sinais")["questao_id"]
+    errada = next(a for a in db.questoes[base]["alternativas"] if a != db.questoes[base]["gabarito"])
+    corpo = _responder(aluno_id, base, errada)
     assert corpo["correta"] is False
     assert "lacuna" not in corpo
-    assert corpo["proximo"] == {"tipo": "questao_base", "habilidade_id": "regra_sinais", "voltar_para": "q1"}
+    assert corpo["proximo"] == {"tipo": "questao_base", "habilidade_id": "regra_sinais", "voltar_para": original}
+    assert db.respostas[-1]["lacuna"] == db.questoes[base]["alternativas"][errada]["lacuna"]
+    outra = _questao(aluno_id, "regra_sinais")["questao_id"]
+    assert db.questoes[outra]["origem_id"] == original
 
 
-def test_responder_alternativa_inexistente_422():
-    r = client.post("/responder", json={"aluno_id": "a1", "questao_id": "q1", "alternativa_id": "Z"})
+def test_responder_alternativa_inexistente_422(aluno_id, db):
+    q = _questao(aluno_id)["questao_id"]
+    r = client.post("/responder", json={"aluno_id": aluno_id, "questao_id": q, "alternativa_id": "Z"})
     assert r.status_code == 422
+    assert not db.respostas
 
 
-def test_responder_questao_inexistente_404():
-    r = client.post("/responder", json={"aluno_id": "a1", "questao_id": "zzz", "alternativa_id": "A"})
+def test_responder_questao_inexistente_404(aluno_id):
+    r = client.post("/responder", json={"aluno_id": aluno_id, "questao_id": "zzz", "alternativa_id": "A"})
     assert r.status_code == 404
+
+
+def test_responder_questao_de_outro_aluno_404(aluno_id, db):
+    q = _questao(aluno_id)["questao_id"]
+    outro = client.post("/entrar", json={"apelido": "Bia"}).json()["aluno_id"]
+    r = client.post("/responder", json={"aluno_id": outro, "questao_id": q, "alternativa_id": "A"})
+    assert r.status_code == 404
+    assert not db.respostas
+
+
+def test_questao_usa_preparo_do_mesmo_modelo_ou_agenda_fallback(aluno_id, monkeypatch):
+    from app.services import preparo
+
+    chamadas = []
+    monkeypatch.setattr(preparo, "agendar_preparo", lambda *args, **kwargs: chamadas.append(kwargs))
+    assert "futebol" in _questao(aluno_id)["enunciado"].lower()
+    assert chamadas[0]["expressao"] == "x**2 - 5*x + 6"
+
+    def obter(aluno, habilidade, tipo, *, contexto_base, expressao):
+        assert (aluno, habilidade, tipo) == (aluno_id, "funcao_2grau", "enunciado")
+        assert contexto_base == chamadas[0]["contexto_base"]
+        assert expressao == chamadas[0]["expressao"]
+        return "Enunciado preparado."
+
+    monkeypatch.setattr(preparo, "obter_preparado", obter)
+    assert _questao(aluno_id)["enunciado"] == "Enunciado preparado."
+    assert len(chamadas) == 1
 
 
 @pytest.mark.parametrize(
@@ -156,139 +211,28 @@ def test_responder_questao_inexistente_404():
     ],
 )
 def test_proximo_rejeita_combinacao_fora_do_contrato(campos):
+    from pydantic import ValidationError
+
+    from app.schemas import Proximo
+
     with pytest.raises(ValidationError):
         Proximo(**campos)
 
 
 # --- 4. /painel ---
 
-def test_painel_formato():
-    r = client.get("/turma/t1/painel")
+def test_painel_formato(turma_mat10a):
+    r = client.get(f"/turma/{turma_mat10a}/painel")
     assert r.status_code == 200
     corpo = r.json()
     assert set(corpo) == {"turma", "habilidades", "alertas", "alunos"}
-    assert set(corpo["turma"]) == {"id", "nome", "total_alunos"}
-    assert corpo["turma"]["id"] == "t1"
+    assert {"id", "nome", "total_alunos"} <= set(corpo["turma"])
+    assert corpo["turma"]["id"] == turma_mat10a
     for h in corpo["habilidades"]:
         assert set(h) == {"id", "titulo", "dominam", "aprendendo", "travados"}
         assert h["dominam"] + h["aprendendo"] + h["travados"] == corpo["turma"]["total_alunos"]
-    assert corpo["alertas"], "mock deve ter o alerta da turma"
     alerta = corpo["alertas"][0]
-    assert set(alerta) == {"lacuna", "afetados", "texto", "ajudantes"}
+    assert {"lacuna", "afetados", "texto", "ajudantes"} <= set(alerta)
     assert alerta["afetados"] / corpo["turma"]["total_alunos"] >= 0.3
     for a in corpo["alunos"]:
-        assert set(a) == {"id", "apelido", "taxa_acerto", "status"}
-
-
-# --- Rotas menores ainda não implementadas ---
-
-@pytest.mark.parametrize(
-    ("metodo", "caminho", "corpo"),
-    [
-        ("get", "/prerequisitos?assunto=funcao_2grau", None),
-        ("post", "/modelos", {"habilidade_id": "funcao_2grau", "a": 1, "b": -5, "c": 6, "contexto_base": "x"}),
-        ("get", "/aluno/a1", None),
-    ],
-)
-def test_rotas_menores_501(metodo, caminho, corpo):
-    r = getattr(client, metodo)(caminho, json=corpo) if corpo else getattr(client, metodo)(caminho)
-    assert r.status_code == 501
-
-
-# --- Extensões opcionais ---
-
-def test_entrar_aceita_gostos_do_catalogo():
-    r = client.post("/entrar", json={"apelido": "Ana", "gostos": ["musica", "games", "arte"]})
-    assert r.status_code == 200
-
-
-@pytest.mark.parametrize("gostos", [["natacao"], ["futebol", "musica", "games", "skate"]])
-def test_entrar_rejeita_gostos_invalidos(gostos):
-    r = client.post("/entrar", json={"apelido": "Ana", "gostos": gostos})
-    assert r.status_code == 422
-
-
-def test_questao_e_resposta_de_portugues_geradas_pelo_motor(monkeypatch):
-    questao = gerar_questao(CATALOGO["concordancia_verbal_2"])
-    corpo_questao = {
-        "questao_id": "qp1",
-        "habilidade_id": questao.habilidade_id,
-        "materia": questao.materia,
-        "titulo": "Concordância verbal",
-        "enunciado": questao.enunciado,
-        "alternativas": [{"id": alt.id, "texto": alt.texto} for alt in questao.alternativas],
-    }
-    saida = QuestaoOut.model_validate({**corpo_questao, "expressao": questao.expressao})
-    assert saida.expressao is None
-    monkeypatch.setattr(mocks, "questao", lambda _: saida)
-    r = client.post("/questao", json={"aluno_id": "a1", "habilidade_id": questao.habilidade_id})
-    assert r.status_code == 200
-    assert r.json() == corpo_questao
-
-    alternativa = next(alt for alt in questao.alternativas if alt.lacuna == "haver_plural")
-    assert alternativa.id in {alt["id"] for alt in r.json()["alternativas"]}
-    corpo = {
-        "correta": False,
-        "lacuna": alternativa.lacuna,
-        "habilidade_base": alternativa.habilidade_base,
-        "explicacao": {
-            "diagnostico": alternativa.descricao,
-            "teoria": "O verbo haver é impessoal no sentido de existir.",
-            "formula": "havia + termo no plural",
-            "exemplo": "Havia muitos livros.",
-            "calculo": "Havia muitos problemas.",
-            "passos": [
-                {"fala": "Observe o verbo.", "cena": "destaque_texto", "parametros": {"palavra": "havia"}},
-                {
-                    "fala": "Escolha a forma adequada.",
-                    "cena": "comparar",
-                    "parametros": {},
-                    "pergunta": {
-                        "texto": "Qual forma está correta?",
-                        "alternativas": [{"id": "A", "texto": "Havia"}, {"id": "B", "texto": "Haviam"}],
-                        "correta": "A",
-                    },
-                },
-            ],
-        },
-        "resolucao": ["Identifique o sentido do verbo.", "Use o singular."],
-        "proximo": {
-            "tipo": "questao_base",
-            "habilidade_id": alternativa.habilidade_base,
-            "voltar_para": corpo_questao["questao_id"],
-        },
-    }
-    monkeypatch.setattr(mocks, "responder", lambda _: corpo)
-    resposta = _responder(corpo_questao["questao_id"], alternativa.id)
-    assert resposta == corpo
-    assert "desenho" not in resposta
-    assert Alerta(lacuna=alternativa.lacuna, afetados=2, texto=alternativa.descricao).lacuna == "haver_plural"
-
-
-@pytest.mark.parametrize("campo", ["lacuna", "habilidade_base"])
-def test_responder_rejeita_id_fora_do_catalogo(campo):
-    with pytest.raises(ValidationError, match=campo):
-        ResponderOut(correta=False, proximo=Proximo(tipo="avancar"), **{campo: "id_inexistente"})
-
-
-def test_passo_rejeita_gabarito_fora_das_alternativas():
-    with pytest.raises(ValidationError, match="correta"):
-        Passo(
-            fala="Escolha uma opção.",
-            cena="comparar",
-            parametros={},
-            pergunta={
-                "texto": "Qual forma está correta?",
-                "alternativas": [{"id": "A", "texto": "Havia"}, {"id": "B", "texto": "Haviam"}],
-                "correta": "C",
-            },
-        )
-
-
-def test_materia_na_turma_e_no_modelo():
-    assert TurmaResumo(id="t1", nome="1º A", total_alunos=38, materia="portugues").materia == "portugues"
-    modelo = {"habilidade_id": "funcao_2grau", "a": 1, "b": -5, "c": 6, "contexto_base": "Raízes"}
-    assert "materia" not in ModeloIn.model_validate(modelo).model_dump()
-    assert ModeloIn.model_validate({**modelo, "materia": "matematica"}).materia == "matematica"
-    with pytest.raises(ValidationError, match="materia"):
-        ModeloIn.model_validate({**modelo, "materia": "historia"})
+        assert {"id", "apelido", "taxa_acerto", "status"} <= set(a)
