@@ -125,6 +125,8 @@ const num = (n: number) => {
   const t = Number.isInteger(n) ? String(Math.abs(n)) : String(Math.abs(Math.round(n * 100) / 100)).replace('.', ',');
   return n < 0 ? `−${t}` : t;
 };
+// Raiz: exata com até 2 casas; dízima ganha ≈ (10/3 → ≈ 3,33).
+const raizTexto = (n: number) => (Math.abs(n * 100 - Math.round(n * 100)) < 1e-9 ? num(n) : `≈ ${num(n)}`);
 const comSinal = (n: number) => (n < 0 ? num(n) : `+${num(n)}`);
 const entreParenteses = (n: number) => (n < 0 ? `(${num(n)})` : num(n));
 
@@ -141,13 +143,19 @@ export function lerEquacao(expressao?: string): Equacao | null {
   const e = expressao.replace(/\s/g, '').replace(/−/g, '-').replace(/=0$/, '');
   const v = e.match(/[a-z]/)?.[0];
   if (!v || /[a-z]/.test(e.split(v).join(''))) return null; // só uma incógnita
-  const coef = (s: string) => (s === '' || s === '+' ? 1 : s === '-' ? -1 : Number(s));
+  const coef = (s: string) => {
+    const d = s.replace('*', '');
+    return d === '' || d === '+' ? 1 : d === '-' ? -1 : Number(d);
+  };
   let a = 0;
   let b = 0;
   let c = 0;
-  for (const termo of e.match(/[+-]?[^+-]+/g) ?? []) {
-    const quad = termo.match(new RegExp(`^([+-]?\\d*)\\*?${v}\\*\\*2$`));
-    const lin = termo.match(new RegExp(`^([+-]?\\d*)\\*?${v}$`));
+  const termos = e.match(/[+-]?[^+-]+/g) ?? [];
+  if (termos.join('') !== e) return null; // sinal solto ou repetido ("x**2 +", "x**2+-5*x")
+  for (const termo of termos) {
+    // coeficiente: "", "+", "-", "3" ou "3*", nunca "*" sem dígito
+    const quad = termo.match(new RegExp(`^([+-]?(?:\\d+\\*?)?)${v}\\*\\*2$`));
+    const lin = termo.match(new RegExp(`^([+-]?(?:\\d+\\*?)?)${v}$`));
     if (quad) a += coef(quad[1]);
     else if (lin) b += coef(lin[1]);
     else if (/^[+-]?\d+$/.test(termo)) c += Number(termo);
@@ -173,9 +181,10 @@ export function montarRoteiro(lacuna: Lacuna, expressao?: string): Roteiro | nul
   if (exata) {
     const r1 = (-b + raiz) / den;
     const r2 = (-b - raiz) / den;
-    raizes = r1 === r2 ? num(r1) : `${num(r1)} ou ${num(r2)}`;
+    raizes = r1 === r2 ? raizTexto(r1) : `${raizTexto(r1)} ou ${raizTexto(r2)}`;
   }
-  const solucao = den === 1 ? cima : `(${cima}) / ${num(den)}`;
+  const d = entreParenteses(den); // a < 0 → "/(−2)"
+  const solucao = `(${cima}) / ${d}`;
   const final = `${v} = ${solucao}${raizes ? ` → ${raizes}` : ''}`;
   const finalFala = `${v} = ${solucao}${raizes ? `, que dá ${raizes}` : ''}`;
 
@@ -188,7 +197,7 @@ export function montarRoteiro(lacuna: Lacuna, expressao?: string): Roteiro | nul
       errado: num(b),
       seta: 'oposto',
       certo: comSinal(-b),
-      regra: `−${entreParenteses(b)} = ${comSinal(-b)}`,
+      regra: `−(${comSinal(b)}) = ${comSinal(-b)}`,
       final,
       resumo: `Você escreveu −b = ${num(b)}, mas o oposto de ${num(b)} é ${comSinal(-b)}. Conta certa: ${finalFala}.`,
     };
@@ -209,17 +218,18 @@ export function montarRoteiro(lacuna: Lacuna, expressao?: string): Roteiro | nul
       resumo: `Você escreveu −4ac = ${comSinal(-m)}, mas ${regra}. Conta certa: Δ = ${num(delta)}.`,
     };
   }
-  // divide_so_raiz: em equações com a = 1 o 2 ainda divide tudo
+  // divide_so_raiz: com b = 0, "0 ± r/2" já é a resposta certa e não há erro a mostrar
+  if (b === 0) return null;
   return {
     topo: `${v} = (−b ± √Δ) / 2a`,
     rotulo: `${v} =`,
     rotuloX: 78,
-    errado: `${num(-b)} ± ${rq}/${num(den)}`,
+    errado: `${num(-b)} ± ${rq}/${d}`,
     seta: `o ${num(den)} divide tudo`,
     fracao: { cima, baixo: num(den) },
-    regra: exata ? `(${num(-b)} + ${rq})/${num(den)}   e   (${num(-b)} − ${rq})/${num(den)}` : `divida −b e √Δ por ${num(den)}`,
+    regra: exata ? `(${num(-b)} + ${rq})/${d}   e   (${num(-b)} − ${rq})/${d}` : `divida −b e √Δ por ${d}`,
     final,
-    resumo: `Você escreveu ${num(-b)} ± ${rq}/${num(den)}, dividindo só a raiz. O ${num(den)} divide o numerador inteiro: ${finalFala}.`,
+    resumo: `Você escreveu ${num(-b)} ± ${rq}/${d}, dividindo só a raiz. O ${num(den)} divide o numerador inteiro: ${finalFala}.`,
   };
 }
 
@@ -233,7 +243,7 @@ export function QuadroErro({ roteiro: r, etapa, largura = 360 }: { roteiro: Rote
   const x0 = r.rotuloX + 14; // início do errado
   const fsErrado = caber(r.errado, 30, alvo - 50 - x0);
   const x1 = x0 + r.errado.length * fsErrado * 0.52; // fim do errado
-  const fsFracao = caber(r.fracao?.cima ?? '', 26, 120);
+  const fsFracao = caber(r.fracao?.cima ?? '', 26, 104);
   const meiaBarra = Math.max(30, ((r.fracao?.cima.length ?? 0) * fsFracao * 0.52) / 2 + 8);
   const formas = [
     // 2: risco vermelho em cima do que o aluno escreveu
@@ -291,7 +301,7 @@ export function QuadroErro({ roteiro: r, etapa, largura = 360 }: { roteiro: Rote
             {r.seta}
           </SvgText>
           {r.certo ? (
-            <SvgText fontFamily="Kalam_700Bold" x={alvo} y={110} fontSize={caber(r.certo, 34, 110)} fill={cor.primaria} textAnchor="middle">
+            <SvgText fontFamily="Kalam_700Bold" x={alvo} y={110} fontSize={caber(r.certo, 34, 96)} fill={cor.primaria} textAnchor="middle">
               {r.certo}
             </SvgText>
           ) : null}

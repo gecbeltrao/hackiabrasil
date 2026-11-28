@@ -404,16 +404,18 @@ export function TelaExplicacao({
         </Text>
         <Corpo style={{ textAlign: 'center' }}>{e.teoria}</Corpo>
       </Cartao>
-      <Cartao tom="suave">
-        <Cabeca icone="swap-horiz" n={2} titulo="Substituindo o valor real" />
-        {roteiro ? (
-          <QuadroAnimado key={res.lacuna} roteiro={roteiro} />
-        ) : (
-          <Text style={{ fontFamily: fonte.titulo, fontSize: 22, textAlign: 'center', color: cor.texto }}>
-            {e.formula}
-          </Text>
-        )}
-      </Cartao>
+      {roteiro || e.formula ? (
+        <Cartao tom="suave">
+          <Cabeca icone="swap-horiz" n={2} titulo="Substituindo o valor real" />
+          {roteiro ? (
+            <QuadroAnimado key={res.lacuna} roteiro={roteiro} />
+          ) : (
+            <Text style={{ fontFamily: fonte.titulo, fontSize: 22, textAlign: 'center', color: cor.texto }}>
+              {e.formula}
+            </Text>
+          )}
+        </Cartao>
+      ) : null}
       <Cartao tom="cinza">
         <Cabeca icone={tema.icone} n={3} titulo={`Em ${tema.nome.toLowerCase()}`} />
         <Corpo>{e.exemplo}</Corpo>
