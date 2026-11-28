@@ -29,7 +29,7 @@ _MODELOS = {
     "fracoes": ("Calcule (5 + 1) / 2.", "(5 + 1) / 2"),
 }
 _cache: OrderedDict[str, tuple[float, dict]] = OrderedDict()
-_perfis: OrderedDict[tuple[str, str], tuple[float, str]] = OrderedDict()
+_perfis: OrderedDict[tuple[str, str], tuple[float, str, str, str]] = OrderedDict()
 _tasks: dict[str, asyncio.Task] = {}
 _ultima_pergunta: OrderedDict[str, int] = OrderedDict()
 _limiter: asyncio.Semaphore | None = None
@@ -116,7 +116,7 @@ def agendar_preparo(aluno_id: str, gostos: list[str], habilidade_id: str, *, con
         contexto_preferido = resumo.contexto_preferido
         gostos = [contexto_preferido] + [g for g in gostos if g != contexto_preferido]
     key = hashlib.sha256(json.dumps([gostos, refinamentos, habilidade_id, contexto_base, expressao], ensure_ascii=False).encode()).hexdigest()
-    _perfis[(aluno_id, habilidade_id)] = (monotonic() + max(0, config.PREPARO_TTL), key)
+    _perfis[(aluno_id, habilidade_id)] = (monotonic() + max(0, config.PREPARO_TTL), key, contexto_base, expressao)
     _perfis.move_to_end((aluno_id, habilidade_id))
     _podar()
     if key in _cache or key in _tasks:
@@ -143,10 +143,18 @@ def agendar_preparo(aluno_id: str, gostos: list[str], habilidade_id: str, *, con
     _tasks[key] = loop.create_task(executar())
 
 
-def obter_preparado(aluno_id: str, habilidade_id: str, tipo: str) -> str | dict | None:
+def obter_preparado(
+    aluno_id: str, habilidade_id: str, tipo: str, *,
+    contexto_base: str | None = None, expressao: str | None = None,
+) -> str | dict | None:
+    """Opcionalmente exige o mesmo enunciado e expressão usados no preparo."""
     _podar()
     perfil = _perfis.get((aluno_id, habilidade_id))
-    entry = _cache.get(perfil[1]) if perfil else None
+    if perfil is None:
+        return None
+    if contexto_base is not None and perfil[2:] != (contexto_base, expressao):
+        return None
+    entry = _cache.get(perfil[1])
     if entry is None:
         return None
     return deepcopy(entry[1].get(tipo))

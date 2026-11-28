@@ -4,9 +4,9 @@ Persistência: memoria.model_dump(mode='json'); leitura: MemoriaAluno.model_vali
 O backend chama iniciar_sessao UMA vez por sessão e remember após cada resposta.
 Os gostos recebidos são os IDs selecionados/validados pelo catálogo de perfil.
 """
-from typing import Literal, get_args
+from typing import Annotated, Literal, get_args
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas import Lacuna, StatusAluno
 
@@ -15,11 +15,23 @@ RefinamentoId = Literal["futebol_jogar", "futebol_assistir", "futebol_videogame"
 CATALOGO_GOSTOS = set(get_args(GostoId))
 CATALOGO_REFINAMENTOS = set(get_args(RefinamentoId))
 
-HabilidadeId = Literal["funcao_2grau", "regra_sinais", "potencias", "fracoes", "equacao_2grau", "bhaskara"]
 HABILIDADES = ("potencias", "regra_sinais", "fracoes", "equacao_2grau", "bhaskara", "funcao_2grau")
 BASES = {"sinal_menos_b": "regra_sinais", "delta_sinal": "regra_sinais", "divide_so_raiz": "fracoes"}
 LIMIAR_DOMINIO = 0.8
 JANELA_EVENTOS = 20
+
+
+def _validar_habilidade(habilidade_id: str) -> str:
+    if habilidade_id in HABILIDADES:
+        return habilidade_id
+    from app.services.questoes import CONTEUDOS
+
+    if habilidade_id not in CONTEUDOS:
+        raise ValueError("Habilidade fora do catálogo")
+    return habilidade_id
+
+
+HabilidadeId = Annotated[str, AfterValidator(_validar_habilidade)]
 
 
 class _Modelo(BaseModel):
@@ -111,8 +123,9 @@ def remember(memoria: MemoriaAluno, questao_id: str, habilidade_id: HabilidadeId
     especificar potencias. lacuna_revisada restringe qual lacuna a base testa.
     Um acerto resolve a lacuna, mas domínio requer >=80% e >=2 tentativas.
     """
-    if habilidade_id not in HABILIDADES or lacuna is not None and lacuna not in BASES:
-        raise ValueError("Habilidade ou lacuna fora do contrato")
+    _validar_habilidade(habilidade_id)
+    if lacuna is not None and lacuna not in BASES:
+        raise ValueError("Lacuna fora do contrato")
     if correta and lacuna is not None:
         raise ValueError("Uma resposta correta não abre lacuna")
     if habilidade_base is not None and (lacuna is None or habilidade_base not in ({"regra_sinais", "potencias"} if lacuna == "delta_sinal" else {BASES[lacuna]})):

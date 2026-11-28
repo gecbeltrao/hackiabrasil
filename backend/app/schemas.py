@@ -51,6 +51,7 @@ class QuestaoOut(BaseModel):
     enunciado: str
     expressao: str
     alternativas: list[Alternativa]
+    titulo: str | None = None
 
 
 # --- 3. POST /responder ------------------------------------------------------
@@ -67,6 +68,7 @@ class Explicacao(BaseModel):
     teoria: str
     formula: str
     exemplo: str
+    calculo: str | None = None
 
 
 class Proximo(BaseModel):
@@ -99,11 +101,12 @@ class ResponderOut(BaseModel):
     """Campos None são omitidos na resposta (a rota usa response_model_exclude_none)."""
 
     correta: bool
-    lacuna: Lacuna | None = None
+    lacuna: str | None = None
     habilidade_base: str | None = None
     explicacao: Explicacao | None = None
     desenho: str | None = Field(None, description="Chave do desenho rough.js no app.")
     proximo: Proximo
+    resolucao: list[str] | None = None
 
 
 # --- 4. GET /turma/{turma_id}/painel ----------------------------------------
