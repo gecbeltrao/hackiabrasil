@@ -423,9 +423,13 @@ function QuadroAnimado({ lacuna }: { lacuna: Lacuna }) {
   const [largura, setLargura] = useState(0);
   // Quem pediu menos movimento vê o quadro já pronto.
   useEffect(() => {
+    let ativo = true;
     AccessibilityInfo.isReduceMotionEnabled()
-      .then((reduzir) => reduzir && setEtapa(ETAPAS_QUADRO))
+      .then((reduzir) => ativo && reduzir && setEtapa(ETAPAS_QUADRO))
       .catch(() => {});
+    return () => {
+      ativo = false;
+    };
   }, []);
   useEffect(() => {
     if (etapa >= ETAPAS_QUADRO) return;
@@ -439,7 +443,11 @@ function QuadroAnimado({ lacuna }: { lacuna: Lacuna }) {
     >
       <View accessible accessibilityRole="image" accessibilityLabel={ROTEIROS[lacuna].resumo}>
         <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {largura > 0 ? <QuadroErro lacuna={lacuna} etapa={etapa} largura={largura} /> : null}
+          {largura > 0 ? (
+            <QuadroErro lacuna={lacuna} etapa={etapa} largura={largura} />
+          ) : (
+            <View style={{ width: 300, maxWidth: '100%', aspectRatio: 360 / 250 }} />
+          )}
         </View>
       </View>
       {etapa >= ETAPAS_QUADRO ? (
