@@ -53,7 +53,14 @@ def notacao_exibicao(texto: str) -> str:
     texto = texto.replace("**2", "²").replace("**3", "³")
     texto = re.sub(r"\*\*(\d+)", r"^\1", texto)
     texto = re.sub(r"(\d)\*([a-zA-Z])", r"\1\2", texto)
-    return texto.replace("*", "·").replace("-", "−")
+    return re.sub(r"-", _sinal_ou_hifen, texto.replace("*", "·"))
+
+
+def _sinal_ou_hifen(m: re.Match) -> str:
+    # Hífen de palavra composta (meio-campo, pré-jogo) fica; x-y e 5-x viram sinal.
+    antes = re.search(r"[^\W\d_]*$", m.string[:m.start()]).group()
+    depois = re.match(r"[^\W\d_]*", m.string[m.end():]).group()
+    return "-" if antes and depois and max(len(antes), len(depois)) >= 2 else "−"
 
 
 def contextualizar_fallback(contexto_base: str, expressao: str, gostos: list[str]) -> str:

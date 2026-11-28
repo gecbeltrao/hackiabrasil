@@ -151,3 +151,8 @@ def test_refinamentos_separados_sem_ocupar_gostos():
     assert MemoriaAluno.model_validate_json(nova.model_dump_json()) == nova
     assert preparo.refinar_perfil(nova, "futebol_preferencia", "TEXTO LIVRE") == nova
     assert len(atualizar_refinamentos(nova, ["futebol_jogar", "aprender_visual", "aprender_passos", "aprender_exemplos"]).refinamentos) == 3
+
+
+def test_new_memory_ignora_gosto_que_nao_e_texto():
+    from app.services.memoria import new_memory
+    assert new_memory("Ana", [None, 3, " Futebol "]).gostos == ["futebol"]
