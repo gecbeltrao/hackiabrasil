@@ -4,6 +4,7 @@ Tudo é calculado pelo código; a IA só escreve o texto do alerta (ver textos_a
 Aluno sem registro numa habilidade conta como "aprendendo" (ainda não diagnosticado)."""
 
 import asyncio
+import logging
 
 from app import config
 from app.schemas import Alerta, AlunoResumo, HabilidadeStatus, StatusAluno
@@ -79,30 +80,30 @@ def resumo_do_aluno(m: MemoriaAluno | None, habilidades: list[str]) -> dict:
 
 
 # Texto do alerta escrito pela IA, gerado fora da requisição (o Devin leva minutos).
-_textos_ia: dict[tuple, str] = {}
-_pendentes: set[tuple] = set()
+_textos_ia: dict[str, str | None] = {}
+logger = logging.getLogger(__name__)
 
 
 def _texto_alerta(lacuna: str, afetados: int, total: int, ajudantes: list[str]) -> str:
-    chave = (lacuna, afetados, total, bool(ajudantes))
-    if chave in _textos_ia:
-        return _textos_ia[chave]
-    if config.DEVIN_API_KEY and config.DEVIN_ORG_ID and chave not in _pendentes:
+    if config.DEVIN_API_KEY and config.DEVIN_ORG_ID and lacuna not in _textos_ia:
         try:
             loop = asyncio.get_running_loop()
         except RuntimeError:
             loop = None
         if loop:
-            _pendentes.add(chave)
+            _textos_ia[lacuna] = None  # Reserva a única tentativa, inclusive em caso de falha.
 
             async def gerar():
                 try:
-                    _textos_ia[chave] = await ia.escrever_alerta(lacuna, afetados, total, ajudantes)
-                finally:
-                    _pendentes.discard(chave)
+                    _textos_ia[lacuna] = await ia.escrever_acao_alerta(lacuna)
+                except Exception:
+                    logger.warning("Texto do alerta indisponível; usando fallback")
 
             loop.create_task(gerar())
-    return ia.escrever_alerta_fallback(lacuna, afetados, total, ajudantes)
+
+    base = ia.escrever_alerta_fallback(lacuna, afetados, total, ajudantes)
+    acao = _textos_ia.get(lacuna)
+    return f"{base} {acao}" if acao else base
 
 
 def montar_painel(turma: dict, alunos: list[dict], titulos: dict[str, str]) -> dict:
